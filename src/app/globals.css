@@ -1,0 +1,246 @@
+@import "tailwindcss";
+
+:root {
+  /* Core Neo-Miami Obsidian Palette (Dark Theme) */
+  --bg-void: #06070d;
+  --bg-surface: #0b0f1a;
+  --bg-elevated: #111728;
+
+  /* Precision Signal Accents */
+  --accent-cyan: #00f0ff;
+  --accent-magenta: #ff2a85;
+  --accent-amber: #ffb84d;
+
+  /* Ink & Hierarchy */
+  --text-primary: #f4f6fb;
+  --text-muted: #9aa5ba;
+  --text-subtle: #69758d;
+
+  /* Hairlines & Translucent Surfaces */
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-hairline-strong: rgba(255, 255, 255, 0.16);
+  --border-cyan: rgba(0, 240, 255, 0.32);
+  --border-magenta: rgba(255, 42, 133, 0.32);
+  --glass-bg: rgba(11, 15, 26, 0.72);
+  --glass-bg-dense: rgba(6, 7, 13, 0.88);
+  --glass-specular: rgba(255, 255, 255, 0.09);
+  --glass-shadow: rgba(0, 0, 0, 0.42);
+  --slider-track: rgba(255, 255, 255, 0.12);
+
+  /* Motion Curves */
+  --ease-precision: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Toned-Down Architectural Alabaster-Mist Light Palette */
+:root[data-theme="light"] {
+  --bg-void: #dfe4ed;
+  --bg-surface: #e8ecf4;
+  --bg-elevated: #d5dce8;
+
+  --accent-cyan: #008e9b;
+  --accent-magenta: #d61b6c;
+  --accent-amber: #c47412;
+
+  --text-primary: #0b1020;
+  --text-muted: #3b465c;
+  --text-subtle: #55627a;
+
+  --border-hairline: rgba(11, 16, 32, 0.1);
+  --border-hairline-strong: rgba(11, 16, 32, 0.2);
+  --border-cyan: rgba(0, 142, 155, 0.38);
+  --border-magenta: rgba(214, 27, 108, 0.36);
+  --glass-bg: rgba(235, 240, 248, 0.68);
+  --glass-bg-dense: rgba(238, 242, 249, 0.86);
+  --glass-specular: rgba(255, 255, 255, 0.72);
+  --glass-shadow: rgba(15, 23, 42, 0.12);
+  --slider-track: rgba(11, 16, 32, 0.16);
+}
+
+@theme inline {
+  --color-void: var(--bg-void);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+
+  --color-cyan-signal: var(--accent-cyan);
+  --color-magenta-signal: var(--accent-magenta);
+  --color-amber-signal: var(--accent-amber);
+
+  --color-ink: var(--text-primary);
+  --color-slate-muted: var(--text-muted);
+  --color-slate-subtle: var(--text-subtle);
+
+  --color-hairline: var(--border-hairline);
+  --color-hairline-strong: var(--border-hairline-strong);
+
+  --font-display: var(--font-syne), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-void);
+    color: var(--text-primary);
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--bg-void);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: rgba(0, 240, 255, 0.22);
+    color: #f4f6fb;
+  }
+
+  :focus-visible {
+    outline: 1.5px solid var(--accent-cyan);
+    outline-offset: 2px;
+  }
+}
+
+/* Precision HUD & Editorial Surface Utilities */
+.glass-panel {
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid var(--border-hairline);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 16px 40px var(--glass-shadow);
+}
+
+.glass-panel-dense {
+  background-color: var(--glass-bg-dense);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--border-hairline);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 20px 56px var(--glass-shadow);
+}
+
+.hero-readability-scrim {
+  background: radial-gradient(
+    ellipse 64% 58% at 24% 54%,
+    rgba(6, 7, 13, 0.52) 0%,
+    rgba(6, 7, 13, 0.22) 52%,
+    transparent 100%
+  );
+}
+
+:root[data-theme="light"] .hero-readability-scrim {
+  background: radial-gradient(
+    ellipse 62% 56% at 24% 54%,
+    rgba(223, 228, 237, 0.62) 0%,
+    rgba(223, 228, 237, 0.26) 54%,
+    transparent 100%
+  );
+}
+
+.hairline-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.scanline-micro {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.025) 0px,
+    rgba(255, 255, 255, 0.025) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+.chromatic-text {
+  text-shadow:
+    -0.75px 0 0 rgba(0, 240, 255, 0.45),
+    0.75px 0 0 rgba(255, 42, 133, 0.45);
+}
+
+/* Precision HUD Range Slider */
+.hud-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--slider-track);
+  outline: none;
+}
+
+.hud-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--accent-cyan);
+  border: 2px solid var(--bg-void);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.65);
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+.hud-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+.hud-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--accent-cyan);
+  border: 2px solid var(--bg-void);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.65);
+  cursor: pointer;
+}
+
+/* Slim dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-void);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(138, 148, 166, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 240, 255, 0.45);
+}
+
+/* Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
