@@ -428,38 +428,61 @@ export const FLUID_DISPLAY_FRAG = /* glsl */ `
     float dither = (hash12(gl_FragCoord.xy + fract(uTime) * 60.0) - 0.5) / 255.0;
 
     if (uLightMode > 0.5) {
-      // --- LIGHT MODE: Transparent Neon Ink in Clear Water Floating Above a Distant Floor ---
-      // 1. Toned-down matte architectural alabaster-mist floor (no blinding pure white)
-      vec3 floorCenter = vec3(0.875, 0.895, 0.928); // #DFE4ED calm architectural mist
-      vec3 floorOuter  = vec3(0.805, 0.832, 0.878); // #CDD4E0 deeper gallery vignette
+      // --- LIGHT MODE: Translucent Coastal & Mineral Ink in Clear Water over Warm Alabaster ---
+      // 1. Warm architectural alabaster-stone distant floor (editorial, sunlit, zero cold gray)
+      vec3 floorCenter = vec3(0.945, 0.937, 0.918); // #F1EFEA warm gallery alabaster
+      vec3 floorOuter  = vec3(0.894, 0.878, 0.847); // #E4E0D8 warm limestone vignette
       float radialDist = length((vUv - 0.5) * vec2(1.32, 1.0));
-      vec3 distantFloor = mix(floorCenter, floorOuter, smoothstep(0.15, 1.08, radialDist));
+      vec3 distantFloor = mix(floorCenter, floorOuter, smoothstep(0.18, 1.08, radialDist));
 
-      // 2. Compute liquid surface slope from pigment thickness + velocity ripples
+      // 2. Liquid surface slope from pigment thickness + velocity ripples
       vec2 velL = texture2D(uVelocity, clamp(vUv - vec2(px.x * 2.4, 0.0), 0.0, 1.0)).xy;
       vec2 velR = texture2D(uVelocity, clamp(vUv + vec2(px.x * 2.4, 0.0), 0.0, 1.0)).xy;
       vec2 velT = texture2D(uVelocity, clamp(vUv + vec2(0.0, px.y * 2.4), 0.0, 1.0)).xy;
       vec2 velB = texture2D(uVelocity, clamp(vUv - vec2(0.0, px.y * 2.4), 0.0, 1.0)).xy;
-      vec2 waterSlope = vec2(length(velR) - length(velL), length(velT) - length(velB)) * 0.018;
-      vec3 surfaceNormal = normalize(vec3(-grad.x * 5.0 - waterSlope.x, -grad.y * 5.0 - waterSlope.y, 1.0));
+      vec2 waterSlope = vec2(length(velR) - length(velL), length(velT) - length(velB)) * 0.016;
+      vec3 surfaceNormal = normalize(vec3(-grad.x * 4.4 - waterSlope.x, -grad.y * 4.4 - waterSlope.y, 1.0));
 
-      // 3. Refract the distant background floor through the floating transparent liquid layer
-      vec2 refractOffset = surfaceNormal.xy * (0.014 + min(speed * 0.00025, 0.012));
+      // 3. Refract distant warm architectural floor grid & micro-dots through clear water
+      vec2 refractOffset = surfaceNormal.xy * (0.013 + min(speed * 0.00022, 0.010));
       vec2 distantUv = (vUv - 0.5) * 1.04 + 0.5 + refractOffset;
       vec2 distantGridUv = distantUv * uResolution / 64.0;
       vec2 distantGridCell = abs(fract(distantGridUv - 0.5) - 0.5) / vec2(1.0 / 64.0);
       float distantGrid = 1.0 - min(min(distantGridCell.x, distantGridCell.y), 1.0);
 
-      // Subtle architectural micro-dots at grid intersections on the distant floor
       vec2 dotPos = fract(distantGridUv) - 0.5;
       float floorDots = 1.0 - smoothstep(0.03, 0.07, length(dotPos));
-      distantFloor -= vec3(0.055, 0.062, 0.08) * (distantGrid * 0.42 + floorDots * 0.35);
+      distantFloor -= vec3(0.052, 0.048, 0.044) * (distantGrid * 0.36 + floorDots * 0.30);
 
-      // 4. Cast a soft offset colored caustic shadow from the floating fluid onto the distant floor!
-      //    This creates unmistakable Z-plane separation between liquid and background.
-      vec2 shadowOffset = vec2(-0.016, 0.022);
+      // 4. Remap raw dark-mode neon channels into refined editorial translucent mineral inks
+      //    (controlled chroma: Prussian cerulean, sea-glass teal, smoky iris, Miami coral-rose)
+      vec3 inkTeal   = vec3(0.10, 0.54, 0.56); // Sea-glass viridian teal
+      vec3 inkCobalt = vec3(0.14, 0.37, 0.67); // Prussian cerulean blue
+      vec3 inkIris   = vec3(0.41, 0.31, 0.64); // Smoky slate-amethyst iris
+      vec3 inkCoral  = vec3(0.80, 0.30, 0.44); // Sunlit Miami coral-rose
+
+      // Extract clean channel weights from the live Navier-Stokes pigment FBO
+      float wTeal   = max(rawFluid.g - rawFluid.r * 0.5, 0.0);
+      float wCobalt = max(rawFluid.b - rawFluid.r * 0.85 - rawFluid.g * 0.65, 0.0);
+      float wCoral  = max(rawFluid.r - rawFluid.b * 0.35, 0.0);
+      float wIris   = min(rawFluid.r, rawFluid.b) * 1.35;
+      float wSum = wTeal + wCobalt + wCoral + wIris + 0.0001;
+
+      vec3 mineralHue = (
+        inkTeal   * wTeal +
+        inkCobalt * wCobalt +
+        inkIris   * wIris +
+        inkCoral  * wCoral
+      ) / wSum;
+
+      // Slight warm-neutral Payne's-gray chroma discipline so inks feel gallery-grade, never candy
+      float hueLuma = dot(mineralHue, vec3(0.299, 0.587, 0.114));
+      mineralHue = mix(vec3(hueLuma), mineralHue, 0.84);
+
+      // 5. Soft offset caustic shadow cast onto the distant warm limestone floor
+      vec2 shadowOffset = vec2(-0.015, 0.020);
       vec2 sUv = clamp(vUv + shadowOffset, 0.0, 1.0);
-      vec2 sBlur = 7.5 / max(uResolution, vec2(1.0));
+      vec2 sBlur = 8.0 / max(uResolution, vec2(1.0));
       vec3 shadowSample = (
         texture2D(uDye, sUv).rgb * 2.0 +
         texture2D(uDye, clamp(sUv + vec2(sBlur.x, 0.0), 0.0, 1.0)).rgb +
@@ -467,39 +490,28 @@ export const FLUID_DISPLAY_FRAG = /* glsl */ `
         texture2D(uDye, clamp(sUv + vec2(0.0, sBlur.y), 0.0, 1.0)).rgb +
         texture2D(uDye, clamp(sUv - vec2(0.0, sBlur.y), 0.0, 1.0)).rgb
       ) / 6.0;
-      float shadowDensity = smoothstep(0.03, 0.72, length(shadowSample));
-      float sMax = max(max(shadowSample.r, shadowSample.g), max(shadowSample.b, 0.001));
-      vec3 shadowTint = shadowSample / sMax;
-      // Soft physical attenuation + faint tinted caustic transmission on the distant floor
-      vec3 floorShadowFilter = mix(vec3(1.0), mix(vec3(0.76, 0.80, 0.87), shadowTint, 0.35), shadowDensity * 0.34);
+      float shadowDensity = smoothstep(0.04, 0.78, length(shadowSample));
+      vec3 floorShadowFilter = mix(vec3(1.0), vec3(0.84, 0.83, 0.85), shadowDensity * 0.28);
       vec3 litFloor = distantFloor * floorShadowFilter;
 
-      // 5. Beer-Lambert Optical Transmission (true transparent colored liquid, NOT milky paint!)
-      //    Light from the distant floor passes THROUGH the tinted liquid exponentially: T = exp(-sigma * d)
-      float maxChan = max(max(rawFluid.r, rawFluid.g), max(rawFluid.b, 0.001));
-      vec3 pureHue = rawFluid / maxChan;
-      // Keep hues crystal-vivid neon (electric teal, cobalt blue, UV violet, neon magenta)
-      vec3 vividHue = pow(clamp(pureHue, 0.0, 1.0), vec3(0.88));
-      // Absorption spectrum = complementary channels blocked by the transparent dye
-      vec3 absorption = vec3(1.0) - vividHue;
-      float opticalDepth = smoothstep(0.015, 0.82, density) * 1.65;
+      // 6. Beer-Lambert Exponential Transparency (glazing over warm alabaster paper)
+      //    Light passes smoothly through diluted washes; folded veins deepen into rich jewel tone
+      vec3 absorption = (vec3(1.0) - mineralHue) * 0.92;
+      float opticalDepth = smoothstep(0.03, 0.86, density) * 1.18;
       vec3 transmission = exp(-absorption * opticalDepth);
 
-      // Gentle optical scattering halo around thick ink veins (still transparent)
-      float scatterMax = max(max(scatter.r, scatter.g), max(scatter.b, 0.001));
-      vec3 scatterAbsorb = vec3(1.0) - (scatter / scatterMax);
-      float scatterDepth = smoothstep(0.03, 0.75, length(scatter)) * (0.28 + uBloomIntensity * 0.25);
-      vec3 scatterTrans = exp(-scatterAbsorb * scatterDepth);
+      // Delicate watercolor edge bloom around active currents
+      float scatterDepth = smoothstep(0.05, 0.78, length(scatter)) * (0.18 + uBloomIntensity * 0.16);
+      vec3 scatterTrans = exp(-absorption * scatterDepth);
 
-      // Multiply distant floor by transparent fluid transmission so background ALWAYS shows through!
-      vec3 color = litFloor * mix(vec3(1.0), scatterTrans, 0.65) * transmission;
+      vec3 color = litFloor * mix(vec3(1.0), scatterTrans, 0.55) * transmission;
 
-      // Subtle glossy liquid-meniscus specular reflection + crystal-clear water caustic sparkle
-      vec3 studioLight = normalize(vec3(-0.32, 0.48, 0.82));
-      float specular = pow(max(dot(surfaceNormal, studioLight), 0.0), 32.0);
-      float rimFresnel = smoothstep(0.02, 0.22, gradMag + length(waterSlope));
-      color += vec3(0.96, 0.98, 1.0) * specular * (0.28 + presence * 0.26);
-      color += mix(vec3(0.92, 0.95, 1.0), vividHue, 0.35) * rimFresnel * 0.065;
+      // Subtle glossy water specular sheen & delicate translucent meniscus rim
+      vec3 studioLight = normalize(vec3(-0.34, 0.50, 0.80));
+      float specular = pow(max(dot(surfaceNormal, studioLight), 0.0), 36.0);
+      float rimFresnel = smoothstep(0.025, 0.22, gradMag + length(waterSlope));
+      color += vec3(0.99, 0.985, 0.97) * specular * (0.24 + presence * 0.18);
+      color += mix(vec3(0.97, 0.96, 0.94), mineralHue, 0.25) * rimFresnel * 0.045;
 
       color = clamp(color + dither, 0.0, 1.0);
       gl_FragColor = vec4(color, 1.0);

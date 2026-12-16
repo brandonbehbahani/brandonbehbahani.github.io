@@ -47,7 +47,7 @@ export function EngineCanvas() {
             className="absolute inset-0"
             style={{
               background: isLight
-                ? "radial-gradient(circle at 22% 32%, rgba(0, 212, 200, 0.16) 0%, transparent 45%), radial-gradient(circle at 78% 68%, rgba(255, 31, 130, 0.14) 0%, transparent 48%), linear-gradient(180deg, #F9FAFD 0%, #EDF2F9 100%)"
+                ? "radial-gradient(circle at 22% 32%, rgba(15, 118, 128, 0.14) 0%, transparent 45%), radial-gradient(circle at 78% 68%, rgba(190, 59, 96, 0.12) 0%, transparent 48%), linear-gradient(180deg, #F1EFEA 0%, #E4E0D8 100%)"
                 : "radial-gradient(circle at 22% 32%, rgba(0, 240, 255, 0.11) 0%, transparent 45%), radial-gradient(circle at 78% 68%, rgba(255, 42, 133, 0.10) 0%, transparent 48%), linear-gradient(180deg, #06070D 0%, #0B0F1A 100%)",
             }}
           />
@@ -60,7 +60,7 @@ export function EngineCanvas() {
         className="absolute inset-0"
         style={{
           background: isLight
-            ? "radial-gradient(ellipse at center, transparent 54%, rgba(186, 196, 214, 0.36) 100%)"
+            ? "radial-gradient(ellipse at center, transparent 54%, rgba(212, 205, 194, 0.34) 100%)"
             : "radial-gradient(ellipse at center, transparent 42%, rgba(6, 7, 13, 0.52) 100%)",
         }}
       />

@@ -189,13 +189,14 @@ export const PARTICLE_VERT = /* glsl */ `
       pigmentStrength * 0.72
     );
 
-    // In light mode: translucent crisp slate & jewel micro-droplets visible over white water
-    vec3 lightInk = vec3(0.18, 0.24, 0.36);
-    vec3 lightColor = mix(
-      mix(lightInk, ambientSpark * 0.75, 0.32 + aRandom.y * 0.25),
-      reflectedFluid * 0.78,
-      pigmentStrength * 0.75
+    // In light mode: understated warm-slate & mineral micro-specks (dark mode untouched)
+    vec3 lightInk = vec3(0.28, 0.29, 0.34);
+    vec3 lightMineral = mix(
+      vec3(0.11, 0.48, 0.52),
+      vec3(0.68, 0.28, 0.42),
+      aRandom.z
     );
+    vec3 lightColor = mix(lightInk, lightMineral, 0.28 + pigmentStrength * 0.45);
 
     vColor = mix(darkColor, lightColor, uLightMode);
 
@@ -206,7 +207,7 @@ export const PARTICLE_VERT = /* glsl */ `
 
     float depthFade = smoothstep(-10.5, -2.5, mvPosition.z);
     float darkAlpha = (0.18 + aRandom.x * 0.26 + pigmentStrength * 0.28) * depthFade;
-    float lightAlpha = (0.10 + aRandom.x * 0.16 + pigmentStrength * 0.24) * depthFade;
+    float lightAlpha = (0.07 + aRandom.x * 0.11 + pigmentStrength * 0.15) * depthFade;
     vAlpha = clamp(mix(darkAlpha, lightAlpha, uLightMode), 0.0, 0.82);
     vEnergy = motionEnergy;
   }

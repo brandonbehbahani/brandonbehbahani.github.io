@@ -37,8 +37,8 @@ export const SPHERE_ADVECT_FRAG = /* glsl */ `
   uniform vec2 uSpawnVel;         // inward UV velocity matching the fluid jet
   uniform float uSpawnStartIdx;   // rotating scan start index [0..195] for varied sizes/colors
 
-  const int GRID_SIZE = 16;
-  const int TOTAL_SLOTS = 256;
+  const int GRID_SIZE = 12;
+  const int TOTAL_SLOTS = 144;
 
   void main() {
     vec4 state = texture2D(uPosTex, vUv);
@@ -228,9 +228,11 @@ export const SPHERE_VERT = /* glsl */ `
     float fMax = max(max(fluidSample.r, fluidSample.g), max(fluidSample.b, 0.001));
     vec3 fluidHue = fluidSample / fMax;
 
-    vec3 pinkLight   = vec3(0.92, 0.16, 0.52);
-    vec3 purpleLight = vec3(0.49, 0.22, 0.92);
-    vec3 blueLight   = vec3(0.11, 0.42, 0.96);
+    // Light mode: refined mineral accents (coral-rose, slate-iris, Prussian cerulean)
+    // Dark mode: untouched vibrant Pink, Purple, and Blue
+    vec3 pinkLight   = vec3(0.76, 0.27, 0.41); // Sunlit Miami coral-rose
+    vec3 purpleLight = vec3(0.36, 0.29, 0.58); // Deep smoky slate-iris
+    vec3 blueLight   = vec3(0.11, 0.41, 0.62); // Prussian cerulean / coastal teal-blue
 
     vec3 pinkDark    = vec3(1.00, 0.24, 0.58);
     vec3 purpleDark  = vec3(0.62, 0.34, 1.00);
@@ -249,8 +251,11 @@ export const SPHERE_VERT = /* glsl */ `
       baseCol = cBlue;
     }
 
-    vColor = mix(baseCol, mix(baseCol, fluidHue, 0.25), fluidDensity * 0.45);
-    vOpacity = baseAlpha;
+    // Subtle local liquid tint in dark mode; calm mineral restraint in light mode
+    vec3 darkTint = mix(baseCol, mix(baseCol, fluidHue, 0.25), fluidDensity * 0.45);
+    vec3 lightTint = mix(baseCol, baseCol * 0.88, fluidDensity * 0.25);
+    vColor = mix(darkTint, lightTint, uLightMode);
+    vOpacity = mix(baseAlpha, baseAlpha * 0.86, uLightMode);
 
     // Pure flat 2D orthographic quad aligned 1:1 with fluid UVs
     vec2 centerNdc = uv * 2.0 - 1.0;

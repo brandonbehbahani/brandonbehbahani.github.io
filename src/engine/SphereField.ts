@@ -18,14 +18,14 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** Fixed 16x16 GPGPU grid (up to 256 discs) matching GRID_SIZE in SPHERE_ADVECT_FRAG */
-const GPGPU_GRID = 16;
+/** Fixed 12x12 GPGPU grid (up to 144 discs) matching GRID_SIZE in SPHERE_ADVECT_FRAG */
+const GPGPU_GRID = 12;
 const MAX_DISCS = GPGPU_GRID * GPGPU_GRID;
 
 export const QUALITY_TIER_SPHERES: Readonly<Record<QualityTier, number>> = {
   high: MAX_DISCS,
-  medium: 204,
-  low: 152,
+  medium: 112,
+  low: 84,
   static: 0,
 };
 
@@ -303,7 +303,7 @@ export class SphereField {
       metaData[i * 4] = 0;
     }
 
-    const initialVisible = Math.max(32, Math.floor(clamped * 0.68));
+    const initialVisible = Math.max(24, Math.floor(clamped * 0.58));
 
     // 14 distributed network cluster hubs in [0..1] UV space
     const hubCount = 14;
