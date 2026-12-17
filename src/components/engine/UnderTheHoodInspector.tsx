@@ -72,9 +72,9 @@ const TOPOLOGY_OPTIONS: ReadonlyArray<{ id: ParticleTopology; label: string }> =
 ];
 
 const TIER_OPTIONS: ReadonlyArray<{ id: QualityTier; label: string }> = [
-  { id: "high", label: "High · 30k" },
-  { id: "medium", label: "Med · 18k" },
-  { id: "low", label: "Low · 10k" },
+  { id: "high", label: "High · 24k" },
+  { id: "medium", label: "Med · 10k" },
+  { id: "low", label: "Low · 1.8k" },
   { id: "static", label: "Static" },
 ];
 
@@ -106,10 +106,16 @@ const ARCHITECTURE_NOTES = [
   },
 ] as const;
 
-function FpsSparkline({ samples }: { samples: readonly number[] }) {
+function FpsSparkline({
+  samples,
+  targetFps,
+}: {
+  samples: readonly number[];
+  targetFps: number;
+}) {
   const width = 264;
   const height = 42;
-  const maxFps = 75;
+  const maxFps = targetFps <= 30 ? 45 : 75;
 
   const points =
     samples.length > 1
@@ -122,13 +128,13 @@ function FpsSparkline({ samples }: { samples: readonly number[] }) {
           .join(" ")
       : `0,${height - 8} ${width},${height - 8}`;
 
-  const line60Y = height - (60 / maxFps) * (height - 6) - 3;
+  const targetLineY = height - (targetFps / maxFps) * (height - 6) - 3;
 
   return (
     <div className="rounded-lg border border-hairline bg-void/80 p-2">
       <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-slate-subtle">
         <span>FRAME TIMELINE</span>
-        <span>60 FPS TARGET</span>
+        <span>{targetFps <= 30 ? "30 FPS PACED" : "60 FPS TARGET"}</span>
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
@@ -138,9 +144,9 @@ function FpsSparkline({ samples }: { samples: readonly number[] }) {
       >
         <line
           x1={0}
-          y1={line60Y}
+          y1={targetLineY}
           x2={width}
-          y2={line60Y}
+          y2={targetLineY}
           stroke="var(--border-cyan)"
           strokeDasharray="3 3"
           strokeWidth="1"
@@ -325,7 +331,10 @@ export function UnderTheHoodInspector() {
                   </span>
                 </div>
 
-                <FpsSparkline samples={fpsHistory} />
+                <FpsSparkline
+                  samples={fpsHistory}
+                  targetFps={telemetry.qualityTier === "low" ? 30 : 60}
+                />
 
                 {/* Topology Morph Selector */}
                 <div className="space-y-1.5">

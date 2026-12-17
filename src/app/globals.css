@@ -132,6 +132,23 @@
     0 20px 56px var(--glass-shadow);
 }
 
+/* Lighter compositor blur on mobile prevents Safari/Chrome re-blur lag over live WebGL */
+@media (max-width: 768px) {
+  .glass-panel {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .glass-panel-dense {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  :root[data-theme="light"] .glass-panel-dense {
+    background-color: rgba(247, 245, 240, 0.94);
+  }
+}
+
 .hero-readability-scrim {
   background: radial-gradient(
     ellipse 64% 58% at 24% 54%,

@@ -6,6 +6,7 @@ import { QUALITY_TIER_SPHERES, SphereField } from "./SphereField";
 import {
   DEFAULT_SHADER_UNIFORMS,
   QUALITY_TIER_FLUID_RES,
+  QUALITY_TIER_MAX_DPR,
   QUALITY_TIER_PARTICLES,
   type EngineController,
   type EngineMountOptions,
@@ -170,20 +171,21 @@ export class PortfolioEngine implements EngineController {
     try {
       const renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
-        antialias: true,
+        antialias: false,
         alpha: false,
-        depth: true,
+        depth: false,
         stencil: false,
         powerPreference: "high-performance",
         preserveDrawingBuffer: false,
       });
 
-      renderer.setPixelRatio(dpr);
+      const report = inspectCapabilities(renderer);
+      const tier = options.forceTier ?? report.recommendedTier;
+      const tierDpr = Math.min(window.devicePixelRatio || 1, QUALITY_TIER_MAX_DPR[tier]);
+      renderer.setPixelRatio(tierDpr);
       renderer.autoClear = true;
       this.renderer = renderer;
 
-      const report = inspectCapabilities(renderer);
-      const tier = options.forceTier ?? report.recommendedTier;
       const fluidRes = QUALITY_TIER_FLUID_RES[tier];
       const particleCount = QUALITY_TIER_PARTICLES[tier];
 
@@ -192,16 +194,16 @@ export class PortfolioEngine implements EngineController {
       renderer.setSize(width, height, false);
 
       this.fluid = new FluidSimulation(renderer, {
-        resolution: Math.max(128, fluidRes),
+        resolution: Math.max(256, fluidRes),
         renderTargetType: report.renderTargetType,
         linearFiltering: report.linearFiltering,
       });
       this.fluid.setViewportSize(width, height);
 
-      this.particles = new ParticleField(particleCount, dpr);
+      this.particles = new ParticleField(particleCount, tierDpr);
       this.particles.setTopology(initialTopology);
       this.particles.setLightMode(initialTheme === "light");
-      this.particles.setViewport(width, height, dpr);
+      this.particles.setViewport(width, height, tierDpr);
 
       this.spheres = new SphereField(
         renderer,
@@ -212,13 +214,13 @@ export class PortfolioEngine implements EngineController {
       this.spheres.setViewportSize(width, height);
 
       this.telemetry = {
-        fps: reducedMotion ? 0 : 60,
-        frameTimeMs: reducedMotion ? 0 : 16.6,
+        fps: reducedMotion ? 0 : tier === "low" ? 30 : 60,
+        frameTimeMs: reducedMotion ? 0 : tier === "low" ? 33.3 : 16.6,
         activeParticles: particleCount,
         qualityTier: tier,
         activeTopology: initialTopology,
         theme: initialTheme,
-        dpr,
+        dpr: tierDpr,
         webglVersion: report.version,
         paused: false,
         offscreen: false,
@@ -393,10 +395,19 @@ export class PortfolioEngine implements EngineController {
 
     const particleCount = QUALITY_TIER_PARTICLES[tier];
     const fluidRes = QUALITY_TIER_FLUID_RES[tier];
+    const nextDpr = Math.min(window.devicePixelRatio || 1, QUALITY_TIER_MAX_DPR[tier]);
+
+    if (this.renderer && this.canvas) {
+      const width = Math.max(1, this.canvas.clientWidth || window.innerWidth);
+      const height = Math.max(1, this.canvas.clientHeight || window.innerHeight);
+      this.renderer.setPixelRatio(nextDpr);
+      this.renderer.setSize(width, height, false);
+      this.particles?.setViewport(width, height, nextDpr);
+    }
 
     if (this.fluid) {
       this.fluid.rebuildResolution(fluidRes);
-      this.seedAtmosphere(this.atmosphereSeed);
+      this.seedAtmosphere(this.atmosphereSeed, tier);
     }
     if (this.particles) {
       this.particles.rebuild(particleCount);
@@ -409,6 +420,7 @@ export class PortfolioEngine implements EngineController {
       ...this.telemetry,
       qualityTier: tier,
       activeParticles: particleCount,
+      dpr: nextDpr,
       fluidResolution: this.fluid ? this.fluid.resolution : 0,
     };
     this.lowFpsDurationMs = 0;
@@ -420,7 +432,10 @@ export class PortfolioEngine implements EngineController {
    * Seeds sparse asymmetric pigment pockets and pre-mixes them via planetary jet-stream
    * shears so frame 1 opens immediately in an understated, deeply mixed atmospheric state.
    */
-  private seedAtmosphere(seed: number): void {
+  private seedAtmosphere(
+    seed: number,
+    tier: QualityTier = this.telemetry.qualityTier,
+  ): void {
     if (!this.fluid) return;
     this.fluid.seedContainer(seed);
 
@@ -435,14 +450,17 @@ export class PortfolioEngine implements EngineController {
     this.fluid.splatVelocity(0.82 + c1, 0.72 + s1, -142, -98, 0.026);
     this.fluid.splatVelocity(0.36 + c1, 0.56 - s1, 125, -108, 0.024);
 
-    // Pre-age 36 MacCormack steps so paint opens already gracefully mixed across the whole screen
-    for (let i = 0; i < 36; i += 1) {
-      if (i === 18) {
-        // Secondary subtle counter-shears on both halves for intricate full-screen vortex whorls
+    // Lighter pre-mix step count on mobile low tier avoids mount stall while keeping lush swirls
+    const warmupSteps = tier === "low" ? 12 : tier === "medium" ? 22 : 34;
+    const warmupDt = tier === "low" ? 0.032 : 0.02;
+    const midStep = Math.floor(warmupSteps * 0.5);
+
+    for (let i = 0; i < warmupSteps; i += 1) {
+      if (i === midStep) {
         this.fluid.splatVelocity(0.28 + s1, 0.58 - c1, -108, 86, 0.018);
         this.fluid.splatVelocity(0.7 - c1, 0.44 + s1, 112, -90, 0.018);
       }
-      this.fluid.step(0.018, this.uniforms);
+      this.fluid.step(warmupDt, this.uniforms);
     }
   }
 
@@ -536,7 +554,10 @@ export class PortfolioEngine implements EngineController {
     if (!this.canvas || !this.renderer) return;
     const width = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const height = Math.max(1, this.canvas.clientHeight || window.innerHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(
+      window.devicePixelRatio || 1,
+      QUALITY_TIER_MAX_DPR[this.telemetry.qualityTier],
+    );
 
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
@@ -885,6 +906,13 @@ export class PortfolioEngine implements EngineController {
     this.rafId = window.requestAnimationFrame(this.tick);
 
     const rawDeltaMs = now - this.lastTimestamp;
+
+    // Pace mobile low-tier rendering to ~30 FPS so native touch scrolling stays 60/120Hz
+    // while cutting mobile GPU fill-rate & thermal load in half
+    if (this.telemetry.qualityTier === "low" && rawDeltaMs < 31) {
+      return;
+    }
+
     this.lastTimestamp = now;
 
     // Guard against resume spikes

@@ -35,8 +35,8 @@ export function EngineCanvas() {
         ref={canvasRef}
         className={
           showStaticFallback
-            ? "hidden"
-            : "block h-full w-full transition-opacity duration-500"
+            ? "pointer-events-none absolute inset-0 h-full w-full opacity-0"
+            : "block h-full w-full opacity-100 transition-opacity duration-500"
         }
       />
 

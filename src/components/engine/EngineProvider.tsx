@@ -10,15 +10,20 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { PortfolioEngine } from "@/engine/PortfolioEngine";
 import {
   DEFAULT_SHADER_UNIFORMS,
+  type EngineController,
   type EngineTelemetry,
   type EngineTheme,
   type ParticleTopology,
   type QualityTier,
   type ShaderUniformConfig,
 } from "@/engine/types";
+import {
+  hasSavedThemePreference,
+  resolveInitialTheme,
+  saveThemePreference,
+} from "@/lib/theme";
 
 const INITIAL_TELEMETRY: EngineTelemetry = {
   fps: 0,
@@ -58,10 +63,10 @@ interface EngineContextValue {
 const EngineContext = createContext<EngineContextValue | null>(null);
 
 export function EngineProvider({ children }: { children: ReactNode }) {
-  const engineRef = useRef<PortfolioEngine | null>(null);
-  if (engineRef.current === null) {
-    engineRef.current = new PortfolioEngine();
-  }
+  const engineRef = useRef<EngineController | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const unsubscribeRef = useRef<(() => void) | null>(null);
+  const mountCancelledRef = useRef(false);
 
   const [telemetry, setTelemetry] = useState<EngineTelemetry>(INITIAL_TELEMETRY);
   const [fpsHistory, setFpsHistory] = useState<number[]>([]);
@@ -71,28 +76,23 @@ export function EngineProvider({ children }: { children: ReactNode }) {
   const [inspectorOpen, setInspectorOpen] = useState(false);
 
   useEffect(() => {
-    const engine = engineRef.current;
-    if (!engine) return;
+    const resolved = resolveInitialTheme();
+    document.documentElement.dataset.theme = resolved;
+    engineRef.current?.setTheme(resolved);
 
-    const unsubscribe = engine.subscribeTelemetry((snapshot) => {
-      setTelemetry(snapshot);
-      if (snapshot.fps > 0 && !snapshot.paused) {
-        setFpsHistory((prev) => {
-          const next = prev.length >= 36 ? prev.slice(prev.length - 35) : [...prev];
-          next.push(snapshot.fps);
-          return next;
-        });
-      }
-    });
-
-    return () => {
-      unsubscribe();
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleOsThemeChange = () => {
+      if (hasSavedThemePreference()) return;
+      const next = resolveInitialTheme();
+      document.documentElement.dataset.theme = next;
+      setTelemetry((prev) => ({ ...prev, theme: next }));
+      engineRef.current?.setTheme(next);
     };
-  }, []);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = telemetry.theme;
-  }, [telemetry.theme]);
+    mq.addEventListener("change", handleOsThemeChange);
+    return () => mq.removeEventListener("change", handleOsThemeChange);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -118,11 +118,61 @@ export function EngineProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const mountCanvas = useCallback((canvas: HTMLCanvasElement) => {
-    engineRef.current?.mount({ canvas });
+    canvasRef.current = canvas;
+    mountCancelledRef.current = false;
+
+    const bootEngine = async () => {
+      // Dynamic import keeps Three.js (~600 KB) completely out of the initial critical bundle
+      const { PortfolioEngine } = await import("@/engine/PortfolioEngine");
+      if (mountCancelledRef.current || canvasRef.current !== canvas) return;
+
+      if (!engineRef.current) {
+        const instance = new PortfolioEngine();
+        engineRef.current = instance;
+        unsubscribeRef.current = instance.subscribeTelemetry((snapshot) => {
+          setTelemetry(snapshot);
+          if (snapshot.fps > 0 && !snapshot.paused) {
+            setFpsHistory((prev) => {
+              const next = prev.length >= 36 ? prev.slice(prev.length - 35) : [...prev];
+              next.push(snapshot.fps);
+              return next;
+            });
+          }
+        });
+      }
+
+      const initialTheme = resolveInitialTheme();
+      document.documentElement.dataset.theme = initialTheme;
+      engineRef.current.mount({ canvas, initialTheme });
+    };
+
+    // Defer WebGL initialization until after First Contentful Paint so Hero & UI render immediately
+    const ric =
+      typeof window !== "undefined"
+        ? (
+            window as Window & {
+              requestIdleCallback?: (
+                cb: IdleRequestCallback,
+                opts?: IdleRequestOptions,
+              ) => number;
+            }
+          ).requestIdleCallback
+        : undefined;
+
+    if (typeof ric === "function") {
+      ric(() => void bootEngine(), { timeout: 220 });
+    } else {
+      globalThis.setTimeout(() => void bootEngine(), 60);
+    }
   }, []);
 
   const unmountCanvas = useCallback(() => {
+    mountCancelledRef.current = true;
+    canvasRef.current = null;
     engineRef.current?.unmount();
+    unsubscribeRef.current?.();
+    unsubscribeRef.current = null;
+    engineRef.current = null;
   }, []);
 
   const updateUniforms = useCallback((partial: Partial<ShaderUniformConfig>) => {
@@ -144,12 +194,19 @@ export function EngineProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setTheme = useCallback((theme: EngineTheme) => {
+    saveThemePreference(theme);
+    document.documentElement.dataset.theme = theme;
+    setTelemetry((prev) => ({ ...prev, theme }));
     engineRef.current?.setTheme(theme);
   }, []);
 
   const toggleTheme = useCallback(() => {
-    const current = engineRef.current?.getTelemetry().theme ?? "light";
-    engineRef.current?.setTheme(current === "light" ? "dark" : "light");
+    const current = engineRef.current?.getTelemetry().theme ?? resolveInitialTheme();
+    const next: EngineTheme = current === "light" ? "dark" : "light";
+    saveThemePreference(next);
+    document.documentElement.dataset.theme = next;
+    setTelemetry((prev) => ({ ...prev, theme: next }));
+    engineRef.current?.setTheme(next);
   }, []);
 
   const setPaused = useCallback((paused: boolean) => {

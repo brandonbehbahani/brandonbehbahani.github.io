@@ -64,9 +64,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F1EFEA",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F1EFEA" },
+    { media: "(prefers-color-scheme: dark)", color: "#06070D" },
+  ],
   colorScheme: "light dark",
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var k="bb-portfolio-theme";var s=localStorage.getItem(k);var t=(s==="light"||s==="dark")?s:((new Date().getHours()<7||new Date().getHours()>=19)||window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -77,8 +82,12 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="light"
+      suppressHydrationWarning
       className={`${syne.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-dvh bg-void font-sans text-ink antialiased">
         <a
           href="#main-content"

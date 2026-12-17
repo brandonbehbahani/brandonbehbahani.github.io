@@ -118,19 +118,13 @@ export function detectRecommendedTier(renderer: THREE.WebGLRenderer): QualityTie
       ? Number((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8)
       : 8;
   const isCompactViewport = window.innerWidth < 768;
-  const isTouchDevice =
-    window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
+  const isPrimaryTouch = window.matchMedia("(pointer: coarse)").matches;
 
-  if (
-    isCompactViewport ||
-    (isTouchDevice && cores <= 6) ||
-    cores <= 2 ||
-    deviceMemory <= 2
-  ) {
+  if (isCompactViewport || isPrimaryTouch || cores <= 2 || deviceMemory <= 2) {
     return "low";
   }
 
-  if (cores <= 4 || deviceMemory <= 4 || isTouchDevice) {
+  if (cores <= 4 || deviceMemory <= 4) {
     return "medium";
   }
 

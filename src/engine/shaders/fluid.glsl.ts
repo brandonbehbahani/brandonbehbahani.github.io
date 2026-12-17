@@ -361,6 +361,7 @@ export const FLUID_DISPLAY_FRAG = /* glsl */ `
   uniform float uBloomIntensity;
   uniform float uChromaticShift;
   uniform float uLightMode;
+  uniform float uFastMode;
 
   vec3 filmicToneMap(vec3 x) {
     float a = 2.51;
@@ -392,29 +393,38 @@ export const FLUID_DISPLAY_FRAG = /* glsl */ `
     vec3 rawFluid = vec3(r, g, b);
 
     // Fine gradient taps for liquid-film filament relief & clear-water refraction
+    // On mobile fast mode (uFastMode > 0.5), skip multi-tap scatter & shadow blur loops
+    // to cut fragment texture fetches from 21/px down to 4/px!
     vec2 px = 1.8 / max(uResolution, vec2(1.0));
-    vec3 pL = texture2D(uDye, clamp(vUv - vec2(px.x, 0.0), 0.0, 1.0)).rgb;
-    vec3 pR = texture2D(uDye, clamp(vUv + vec2(px.x, 0.0), 0.0, 1.0)).rgb;
-    vec3 pT = texture2D(uDye, clamp(vUv + vec2(0.0, px.y), 0.0, 1.0)).rgb;
-    vec3 pB = texture2D(uDye, clamp(vUv - vec2(0.0, px.y), 0.0, 1.0)).rgb;
+    float gradMag = 0.0;
+    float filamentCrest = 0.0;
+    vec2 grad = vec2(0.0);
+    vec3 scatter = rawFluid;
 
-    vec2 scatterPx = 5.0 / max(uResolution, vec2(1.0));
-    vec3 scatter = (
-      texture2D(uDye, clamp(vUv + vec2(scatterPx.x, 0.0), 0.0, 1.0)).rgb +
-      texture2D(uDye, clamp(vUv - vec2(scatterPx.x, 0.0), 0.0, 1.0)).rgb +
-      texture2D(uDye, clamp(vUv + vec2(0.0, scatterPx.y), 0.0, 1.0)).rgb +
-      texture2D(uDye, clamp(vUv - vec2(0.0, scatterPx.y), 0.0, 1.0)).rgb +
-      texture2D(uDye, clamp(vUv + scatterPx * 1.4, 0.0, 1.0)).rgb +
-      texture2D(uDye, clamp(vUv - scatterPx * 1.4, 0.0, 1.0)).rgb
-    ) / 6.0;
+    if (uFastMode < 0.5) {
+      vec3 pL = texture2D(uDye, clamp(vUv - vec2(px.x, 0.0), 0.0, 1.0)).rgb;
+      vec3 pR = texture2D(uDye, clamp(vUv + vec2(px.x, 0.0), 0.0, 1.0)).rgb;
+      vec3 pT = texture2D(uDye, clamp(vUv + vec2(0.0, px.y), 0.0, 1.0)).rgb;
+      vec3 pB = texture2D(uDye, clamp(vUv - vec2(0.0, px.y), 0.0, 1.0)).rgb;
 
-    float hL = length(pL);
-    float hR = length(pR);
-    float hT = length(pT);
-    float hB = length(pB);
-    vec2 grad = vec2(hR - hL, hT - hB);
-    float gradMag = length(grad);
-    float filamentCrest = smoothstep(0.015, 0.18, gradMag);
+      vec2 scatterPx = 5.0 / max(uResolution, vec2(1.0));
+      scatter = (
+        texture2D(uDye, clamp(vUv + vec2(scatterPx.x, 0.0), 0.0, 1.0)).rgb +
+        texture2D(uDye, clamp(vUv - vec2(scatterPx.x, 0.0), 0.0, 1.0)).rgb +
+        texture2D(uDye, clamp(vUv + vec2(0.0, scatterPx.y), 0.0, 1.0)).rgb +
+        texture2D(uDye, clamp(vUv - vec2(0.0, scatterPx.y), 0.0, 1.0)).rgb +
+        texture2D(uDye, clamp(vUv + scatterPx * 1.4, 0.0, 1.0)).rgb +
+        texture2D(uDye, clamp(vUv - scatterPx * 1.4, 0.0, 1.0)).rgb
+      ) / 6.0;
+
+      float hL = length(pL);
+      float hR = length(pR);
+      float hT = length(pT);
+      float hB = length(pB);
+      grad = vec2(hR - hL, hT - hB);
+      gradMag = length(grad);
+      filamentCrest = smoothstep(0.015, 0.18, gradMag);
+    }
 
     float density = length(rawFluid);
     float presence = smoothstep(0.02, 0.65, density);
@@ -435,12 +445,15 @@ export const FLUID_DISPLAY_FRAG = /* glsl */ `
       float radialDist = length((vUv - 0.5) * vec2(1.32, 1.0));
       vec3 distantFloor = mix(floorCenter, floorOuter, smoothstep(0.18, 1.08, radialDist));
 
-      // 2. Liquid surface slope from pigment thickness + velocity ripples
-      vec2 velL = texture2D(uVelocity, clamp(vUv - vec2(px.x * 2.4, 0.0), 0.0, 1.0)).xy;
-      vec2 velR = texture2D(uVelocity, clamp(vUv + vec2(px.x * 2.4, 0.0), 0.0, 1.0)).xy;
-      vec2 velT = texture2D(uVelocity, clamp(vUv + vec2(0.0, px.y * 2.4), 0.0, 1.0)).xy;
-      vec2 velB = texture2D(uVelocity, clamp(vUv - vec2(0.0, px.y * 2.4), 0.0, 1.0)).xy;
-      vec2 waterSlope = vec2(length(velR) - length(velL), length(velT) - length(velB)) * 0.016;
+      // 2. Liquid surface slope (skip 4 extra velocity lookups on mobile fast mode)
+      vec2 waterSlope = vec2(0.0);
+      if (uFastMode < 0.5) {
+        vec2 velL = texture2D(uVelocity, clamp(vUv - vec2(px.x * 2.4, 0.0), 0.0, 1.0)).xy;
+        vec2 velR = texture2D(uVelocity, clamp(vUv + vec2(px.x * 2.4, 0.0), 0.0, 1.0)).xy;
+        vec2 velT = texture2D(uVelocity, clamp(vUv + vec2(0.0, px.y * 2.4), 0.0, 1.0)).xy;
+        vec2 velB = texture2D(uVelocity, clamp(vUv - vec2(0.0, px.y * 2.4), 0.0, 1.0)).xy;
+        waterSlope = vec2(length(velR) - length(velL), length(velT) - length(velB)) * 0.016;
+      }
       vec3 surfaceNormal = normalize(vec3(-grad.x * 4.4 - waterSlope.x, -grad.y * 4.4 - waterSlope.y, 1.0));
 
       // 3. Refract distant warm architectural floor grid & micro-dots through clear water
@@ -482,14 +495,17 @@ export const FLUID_DISPLAY_FRAG = /* glsl */ `
       // 5. Soft offset caustic shadow cast onto the distant warm limestone floor
       vec2 shadowOffset = vec2(-0.015, 0.020);
       vec2 sUv = clamp(vUv + shadowOffset, 0.0, 1.0);
-      vec2 sBlur = 8.0 / max(uResolution, vec2(1.0));
-      vec3 shadowSample = (
-        texture2D(uDye, sUv).rgb * 2.0 +
-        texture2D(uDye, clamp(sUv + vec2(sBlur.x, 0.0), 0.0, 1.0)).rgb +
-        texture2D(uDye, clamp(sUv - vec2(sBlur.x, 0.0), 0.0, 1.0)).rgb +
-        texture2D(uDye, clamp(sUv + vec2(0.0, sBlur.y), 0.0, 1.0)).rgb +
-        texture2D(uDye, clamp(sUv - vec2(0.0, sBlur.y), 0.0, 1.0)).rgb
-      ) / 6.0;
+      vec3 shadowSample = texture2D(uDye, sUv).rgb;
+      if (uFastMode < 0.5) {
+        vec2 sBlur = 8.0 / max(uResolution, vec2(1.0));
+        shadowSample = (
+          shadowSample * 2.0 +
+          texture2D(uDye, clamp(sUv + vec2(sBlur.x, 0.0), 0.0, 1.0)).rgb +
+          texture2D(uDye, clamp(sUv - vec2(sBlur.x, 0.0), 0.0, 1.0)).rgb +
+          texture2D(uDye, clamp(sUv + vec2(0.0, sBlur.y), 0.0, 1.0)).rgb +
+          texture2D(uDye, clamp(sUv - vec2(0.0, sBlur.y), 0.0, 1.0)).rgb
+        ) / 6.0;
+      }
       float shadowDensity = smoothstep(0.04, 0.78, length(shadowSample));
       vec3 floorShadowFilter = mix(vec3(1.0), vec3(0.84, 0.83, 0.85), shadowDensity * 0.28);
       vec3 litFloor = distantFloor * floorShadowFilter;

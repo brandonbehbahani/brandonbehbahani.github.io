@@ -24,8 +24,8 @@ const MAX_DISCS = GPGPU_GRID * GPGPU_GRID;
 
 export const QUALITY_TIER_SPHERES: Readonly<Record<QualityTier, number>> = {
   high: MAX_DISCS,
-  medium: 112,
-  low: 84,
+  medium: 108,
+  low: 64,
   static: 0,
 };
 

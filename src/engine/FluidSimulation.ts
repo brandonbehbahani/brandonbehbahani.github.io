@@ -114,7 +114,9 @@ export class FluidSimulation {
   private readonly maccormackMat: THREE.ShaderMaterial;
   private readonly displayMat: THREE.ShaderMaterial;
 
-  private readonly pressureIterations = 14;
+  private pressureIterations = 14;
+  private useMacCormack = true;
+  private fastDisplay = false;
   private readonly texelSize = new THREE.Vector2(1 / 128, 1 / 128);
   private readonly dyeTexelSize = new THREE.Vector2(1 / 512, 1 / 512);
 
@@ -214,6 +216,7 @@ export class FluidSimulation {
       uBloomIntensity: { value: 0.52 },
       uChromaticShift: { value: 0.12 },
       uLightMode: { value: 1.0 },
+      uFastMode: { value: 0.0 },
     });
 
     this.passMesh = new THREE.Mesh(this.quadGeo, this.clearMat);
@@ -263,7 +266,14 @@ export class FluidSimulation {
 
   private allocateBuffers(baseRes: number): void {
     const dyeRes = Math.max(256, baseRes);
-    const simRes = Math.min(192, Math.max(128, Math.floor(dyeRes * 0.25)));
+    const isLow = dyeRes <= 256;
+    const isMed = dyeRes <= 512 && !isLow;
+
+    this.pressureIterations = isLow ? 6 : isMed ? 10 : 14;
+    this.useMacCormack = !isLow;
+    this.fastDisplay = isLow;
+
+    const simRes = isLow ? 96 : isMed ? 128 : 192;
 
     this.simWidth = simRes;
     this.simHeight = simRes;
@@ -469,37 +479,47 @@ export class FluidSimulation {
     this.renderPass(this.advectionMat, this.velocity.write);
     this.velocity.swap();
 
-    // 8. Second-order MacCormack pigment advection (preserves crisp paint edges!)
-    // 8a. Forward predictor: phiHat = Advect(phi_n, +dt)
-    this.advectionMat.uniforms["uTexelSize"]!.value = this.dyeTexelSize;
-    this.advectionMat.uniforms["uVelTexelSize"]!.value = this.texelSize;
-    this.advectionMat.uniforms["uVelocity"]!.value = this.velocity.read.texture;
-    this.advectionMat.uniforms["uSource"]!.value = this.dye.read.texture;
-    this.advectionMat.uniforms["uDt"]!.value = safeDt;
-    this.advectionMat.uniforms["uDissipation"]!.value = 1.0;
-    this.renderPass(this.advectionMat, this.dyePhiHat);
-
-    // 8b. Backward corrector: phiHatRev = Advect(phiHat, -dt)
-    this.advectionMat.uniforms["uSource"]!.value = this.dyePhiHat.texture;
-    this.advectionMat.uniforms["uDt"]!.value = -safeDt;
-    this.renderPass(this.advectionMat, this.dyePhiHatRev);
-
-    // 8c. Clamped MacCormack combine with 100% pigment conservation by default
     const pigmentRetention =
       uniforms.dissipation >= 0.994
         ? 1.0
         : THREE.MathUtils.clamp(0.995 + (uniforms.dissipation - 0.9) * 0.05, 0.995, 1.0);
-    this.maccormackMat.uniforms["uTexelSize"]!.value = this.dyeTexelSize;
-    this.maccormackMat.uniforms["uVelTexelSize"]!.value = this.texelSize;
-    this.maccormackMat.uniforms["uDyeTexelSize"]!.value = this.dyeTexelSize;
-    this.maccormackMat.uniforms["uVelocity"]!.value = this.velocity.read.texture;
-    this.maccormackMat.uniforms["uSource"]!.value = this.dye.read.texture;
-    this.maccormackMat.uniforms["uPhiHat"]!.value = this.dyePhiHat.texture;
-    this.maccormackMat.uniforms["uPhiHatRev"]!.value = this.dyePhiHatRev.texture;
-    this.maccormackMat.uniforms["uDt"]!.value = safeDt;
-    this.maccormackMat.uniforms["uDissipation"]!.value = pigmentRetention;
-    this.renderPass(this.maccormackMat, this.dye.write);
-    this.dye.swap();
+
+    if (this.useMacCormack) {
+      // 8. Second-order MacCormack pigment advection (desktop high/medium)
+      this.advectionMat.uniforms["uTexelSize"]!.value = this.dyeTexelSize;
+      this.advectionMat.uniforms["uVelTexelSize"]!.value = this.texelSize;
+      this.advectionMat.uniforms["uVelocity"]!.value = this.velocity.read.texture;
+      this.advectionMat.uniforms["uSource"]!.value = this.dye.read.texture;
+      this.advectionMat.uniforms["uDt"]!.value = safeDt;
+      this.advectionMat.uniforms["uDissipation"]!.value = 1.0;
+      this.renderPass(this.advectionMat, this.dyePhiHat);
+
+      this.advectionMat.uniforms["uSource"]!.value = this.dyePhiHat.texture;
+      this.advectionMat.uniforms["uDt"]!.value = -safeDt;
+      this.renderPass(this.advectionMat, this.dyePhiHatRev);
+
+      this.maccormackMat.uniforms["uTexelSize"]!.value = this.dyeTexelSize;
+      this.maccormackMat.uniforms["uVelTexelSize"]!.value = this.texelSize;
+      this.maccormackMat.uniforms["uDyeTexelSize"]!.value = this.dyeTexelSize;
+      this.maccormackMat.uniforms["uVelocity"]!.value = this.velocity.read.texture;
+      this.maccormackMat.uniforms["uSource"]!.value = this.dye.read.texture;
+      this.maccormackMat.uniforms["uPhiHat"]!.value = this.dyePhiHat.texture;
+      this.maccormackMat.uniforms["uPhiHatRev"]!.value = this.dyePhiHatRev.texture;
+      this.maccormackMat.uniforms["uDt"]!.value = safeDt;
+      this.maccormackMat.uniforms["uDissipation"]!.value = pigmentRetention;
+      this.renderPass(this.maccormackMat, this.dye.write);
+      this.dye.swap();
+    } else {
+      // 8. Fast single-pass semi-Lagrangian dye advection on mobile low tier (3x lighter)
+      this.advectionMat.uniforms["uTexelSize"]!.value = this.dyeTexelSize;
+      this.advectionMat.uniforms["uVelTexelSize"]!.value = this.texelSize;
+      this.advectionMat.uniforms["uVelocity"]!.value = this.velocity.read.texture;
+      this.advectionMat.uniforms["uSource"]!.value = this.dye.read.texture;
+      this.advectionMat.uniforms["uDt"]!.value = safeDt;
+      this.advectionMat.uniforms["uDissipation"]!.value = pigmentRetention;
+      this.renderPass(this.advectionMat, this.dye.write);
+      this.dye.swap();
+    }
   }
 
   public renderToScreen(
@@ -513,6 +533,7 @@ export class FluidSimulation {
     this.displayMat.uniforms["uBloomIntensity"]!.value = uniforms.bloomIntensity;
     this.displayMat.uniforms["uChromaticShift"]!.value = uniforms.chromaticShift;
     this.displayMat.uniforms["uLightMode"]!.value = isLightMode ? 1.0 : 0.0;
+    this.displayMat.uniforms["uFastMode"]!.value = this.fastDisplay ? 1.0 : 0.0;
     this.renderPass(this.displayMat, null);
   }
 

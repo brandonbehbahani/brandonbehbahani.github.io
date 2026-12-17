@@ -74,16 +74,23 @@ export const DEFAULT_SHADER_UNIFORMS: Readonly<ShaderUniformConfig> = {
 };
 
 export const QUALITY_TIER_PARTICLES: Readonly<Record<QualityTier, number>> = {
-  high: 30_000,
-  medium: 18_000,
-  low: 10_000,
+  high: 24_000,
+  medium: 10_000,
+  low: 1_800,
   static: 0,
 };
 
-/** High-resolution dye FBOs keep neon paint filaments razor-sharp under blacklight */
+/** High-resolution dye FBOs on desktop; lean 256² on mobile low tier for smooth fill-rate */
 export const QUALITY_TIER_FLUID_RES: Readonly<Record<QualityTier, number>> = {
   high: 1024,
-  medium: 768,
-  low: 512,
+  medium: 512,
+  low: 256,
   static: 0,
+};
+
+export const QUALITY_TIER_MAX_DPR: Readonly<Record<QualityTier, number>> = {
+  high: 2,
+  medium: 1.5,
+  low: 1,
+  static: 1,
 };
