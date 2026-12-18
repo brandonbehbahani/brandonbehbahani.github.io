@@ -146,23 +146,14 @@ export function EngineProvider({ children }: { children: ReactNode }) {
       engineRef.current.mount({ canvas, initialTheme });
     };
 
-    // Defer WebGL initialization until after First Contentful Paint so Hero & UI render immediately
-    const ric =
-      typeof window !== "undefined"
-        ? (
-            window as Window & {
-              requestIdleCallback?: (
-                cb: IdleRequestCallback,
-                opts?: IdleRequestOptions,
-              ) => number;
-            }
-          ).requestIdleCallback
-        : undefined;
-
-    if (typeof ric === "function") {
-      ric(() => void bootEngine(), { timeout: 220 });
+    // Boot tiny (~37 KB) native WebGL engine right after First Paint with zero idle stall
+    if (
+      typeof window !== "undefined" &&
+      typeof window.requestAnimationFrame === "function"
+    ) {
+      window.requestAnimationFrame(() => void bootEngine());
     } else {
-      globalThis.setTimeout(() => void bootEngine(), 60);
+      void bootEngine();
     }
   }, []);
 

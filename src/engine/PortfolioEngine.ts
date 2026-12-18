@@ -103,15 +103,18 @@ export class PortfolioEngine implements EngineController {
   private userPinnedTier = false;
   private manualPaused = false;
   private tabHidden = false;
-  private canvasOffscreen = false;
   private mounted = false;
+  private isWebGL2 = false;
+  private bootFrame = 0;
+  private lastCanvasCssW = 0;
+  private lastCanvasCssH = 0;
 
   // Zero-allocation circular buffer for rolling frame times
   private readonly frameSamples = new Float32Array(45);
   private sampleIndex = 0;
   private sampleCount = 0;
 
-  // Pointer kinematics (pure hydrodynamic stirring, zero cursor dye painting)
+  // Pointer kinematics (desktop mouse stirring only — mobile touch disabled for zero scroll jank)
   private readonly pointerNdc: Vec2 = { x: 0, y: 0 };
   private lastPointerX = 0.5;
   private lastPointerY = 0.5;
@@ -119,28 +122,10 @@ export class PortfolioEngine implements EngineController {
   private smoothedVy = 0;
   private hasPointer = false;
 
-  // Mobile touch-scroll & inertial momentum smearing state (passive, never blocks scroll)
-  private activeTouchId: number | null = null;
-  private isTouching = false;
-  private lastTouchX = 0.5;
-  private lastTouchY = 0.5;
-  private lastTouchTime = 0;
-  private lastTouchMoveTime = 0;
-  private lastScrollY = 0;
-  private coastWakeY = 0.5;
-  // Queued touch/scroll deltas applied once per paced RAF frame (zero WebGL calls inside touch/scroll listeners)
-  private hasPendingTouch = false;
-  private pendingTouchStartX = 0.5;
-  private pendingTouchStartY = 0.5;
-  private pendingTouchEndX = 0.5;
-  private pendingTouchEndY = 0.5;
-  private pendingScrollDeltaY = 0;
-
   private convectionStep = 0;
 
   // Cleanup handles
   private resizeObserver: ResizeObserver | null = null;
-  private intersectionObserver: IntersectionObserver | null = null;
   private motionMediaQuery: MediaQueryList | null = null;
 
   public mount(options: EngineMountOptions): void {
@@ -191,6 +176,8 @@ export class PortfolioEngine implements EngineController {
 
       const { gl, isWebGL2 } = ctx;
       this.gl = gl;
+      this.isWebGL2 = isWebGL2;
+      this.bootFrame = 0;
 
       const report = inspectCapabilities(gl, isWebGL2);
       const tier = options.forceTier ?? report.recommendedTier;
@@ -201,31 +188,20 @@ export class PortfolioEngine implements EngineController {
 
       const width = Math.max(1, this.canvas.clientWidth || window.innerWidth);
       const height = Math.max(1, this.canvas.clientHeight || window.innerHeight);
+      this.lastCanvasCssW = width;
+      this.lastCanvasCssH = height;
       this.resizeCanvas(width, height, tierDpr);
 
       this.quad = new GLFullscreenQuad(gl);
 
+      // Stage 1 (immediate): compile ONLY lightweight FluidSimulation so swirling waves
+      // appear right away while heavy particle/disc shaders compile progressively later
       this.fluid = new FluidSimulation(gl, this.quad, {
         resolution: Math.max(256, fluidRes),
         formatSpec: report.formatSpec,
         linearFiltering: report.linearFiltering,
       });
       this.fluid.setViewportSize(width, height);
-
-      this.particles = new ParticleField(gl, particleCount, tierDpr);
-      this.particles.setTopology(initialTopology);
-      this.particles.setLightMode(initialTheme === "light");
-      this.particles.setViewport(width, height, tierDpr);
-
-      this.spheres = new SphereField(
-        gl,
-        isWebGL2,
-        this.quad,
-        QUALITY_TIER_SPHERES[tier],
-        initialTheme === "light",
-      );
-      this.spheres.setTopology(initialTopology);
-      this.spheres.setViewportSize(width, height);
 
       this.telemetry = {
         fps: reducedMotion ? 0 : tier === "low" ? 30 : 60,
@@ -242,15 +218,22 @@ export class PortfolioEngine implements EngineController {
         fluidResolution: this.fluid.resolution,
       };
 
-      // Seed pre-swirled atmospheric pockets with ultra-light warm-up (zero mount freeze)
+      // Pre-swirled seed + tiny warm-up gets live waves onscreen immediately
       this.seedAtmosphere(this.atmosphereSeed, tier);
 
-      this.attachEvents();
-      this.emitTelemetry();
-
       if (reducedMotion) {
+        this.initParticlesStage();
+        this.particles?.setFadeInstant();
+        this.initSpheresStage();
+        this.spheres?.setFadeInstant();
+        this.attachEvents();
+        this.emitTelemetry();
         this.renderSingleFrame(0.016, false);
       } else {
+        // Render frame 1 of live fluid immediately so canvas crossfades over CSS backdrop right away
+        this.renderSingleFrame(0.016, false);
+        this.attachEvents();
+        this.emitTelemetry();
         this.startLoop();
       }
     } catch {
@@ -258,19 +241,56 @@ export class PortfolioEngine implements EngineController {
     }
   }
 
-  private resizeCanvas(width: number, height: number, dpr: number): void {
-    if (!this.canvas) return;
+  private initParticlesStage(): void {
+    if (this.particles || !this.gl || !this.canvas) return;
+    const tier = this.telemetry.qualityTier;
+    const width = Math.max(1, this.lastCanvasCssW || window.innerWidth);
+    const height = Math.max(1, this.lastCanvasCssH || window.innerHeight);
+    const dpr = this.telemetry.dpr;
+
+    this.particles = new ParticleField(this.gl, QUALITY_TIER_PARTICLES[tier], dpr);
+    this.particles.setTopology(this.telemetry.activeTopology);
+    this.particles.setLightMode(this.telemetry.theme === "light");
+    this.particles.setViewport(width, height, dpr);
+  }
+
+  private initSpheresStage(): void {
+    if (this.spheres || !this.gl || !this.quad || !this.canvas) return;
+    const tier = this.telemetry.qualityTier;
+    const width = Math.max(1, this.lastCanvasCssW || window.innerWidth);
+    const height = Math.max(1, this.lastCanvasCssH || window.innerHeight);
+
+    this.spheres = new SphereField(
+      this.gl,
+      this.isWebGL2,
+      this.quad,
+      QUALITY_TIER_SPHERES[tier],
+      this.telemetry.theme === "light",
+    );
+    this.spheres.setTopology(this.telemetry.activeTopology);
+    this.spheres.setViewportSize(width, height);
+  }
+
+  private resizeCanvas(width: number, height: number, dpr: number): boolean {
+    if (!this.canvas) return false;
     const pixelW = Math.max(1, Math.floor(width * dpr));
     const pixelH = Math.max(1, Math.floor(height * dpr));
-    if (this.canvas.width !== pixelW) this.canvas.width = pixelW;
-    if (this.canvas.height !== pixelH) this.canvas.height = pixelH;
+    let changed = false;
+    if (this.canvas.width !== pixelW) {
+      this.canvas.width = pixelW;
+      changed = true;
+    }
+    if (this.canvas.height !== pixelH) {
+      this.canvas.height = pixelH;
+      changed = true;
+    }
+    return changed;
   }
 
   public unmount(): void {
     this.mounted = false;
     this.activeJet = null;
-    this.hasPendingTouch = false;
-    this.pendingScrollDeltaY = 0;
+    this.bootFrame = 0;
     this.stopLoop();
     this.detachEvents();
 
@@ -474,9 +494,9 @@ export class PortfolioEngine implements EngineController {
     this.fluid.splatVelocity(0.82 + c1, 0.72 + s1, -142, -98, 0.026);
     this.fluid.splatVelocity(0.36 + c1, 0.56 - s1, 125, -108, 0.024);
 
-    // Pre-swirled seed shader needs only 3–10 light Navier-Stokes warm-up passes (5x faster mount)
-    const warmupSteps = tier === "low" ? 3 : tier === "medium" ? 6 : 10;
-    const warmupDt = tier === "low" ? 0.032 : 0.024;
+    // Pre-swirled seed shader needs only 2–6 warm-up passes for instant first-frame waves
+    const warmupSteps = tier === "low" ? 2 : tier === "medium" ? 4 : 6;
+    const warmupDt = tier === "low" ? 0.032 : 0.025;
     const midStep = Math.floor(warmupSteps * 0.5);
 
     for (let i = 0; i < warmupSteps; i += 1) {
@@ -504,14 +524,8 @@ export class PortfolioEngine implements EngineController {
   }
 
   private attachEvents(): void {
-    this.lastScrollY = window.scrollY || 0;
     window.addEventListener("pointermove", this.handlePointerMove, { passive: true });
     window.addEventListener("pointerdown", this.handlePointerDown, { passive: true });
-    window.addEventListener("touchstart", this.handleTouchStart, { passive: true });
-    window.addEventListener("touchmove", this.handleTouchMove, { passive: true });
-    window.addEventListener("touchend", this.handleTouchEnd, { passive: true });
-    window.addEventListener("touchcancel", this.handleTouchEnd, { passive: true });
-    window.addEventListener("scroll", this.handleScroll, { passive: true });
     document.addEventListener("visibilitychange", this.handleVisibilityChange);
 
     if (this.canvas) {
@@ -524,19 +538,6 @@ export class PortfolioEngine implements EngineController {
       } else {
         window.addEventListener("resize", this.handleResize, { passive: true });
       }
-
-      if (typeof IntersectionObserver !== "undefined") {
-        this.intersectionObserver = new IntersectionObserver(
-          (entries) => {
-            const entry = entries[0];
-            if (!entry) return;
-            this.canvasOffscreen = !entry.isIntersecting;
-            this.syncRunningState();
-          },
-          { threshold: 0.01 },
-        );
-        this.intersectionObserver.observe(this.canvas);
-      }
     }
 
     if (typeof window.matchMedia === "function") {
@@ -548,11 +549,6 @@ export class PortfolioEngine implements EngineController {
   private detachEvents(): void {
     window.removeEventListener("pointermove", this.handlePointerMove);
     window.removeEventListener("pointerdown", this.handlePointerDown);
-    window.removeEventListener("touchstart", this.handleTouchStart);
-    window.removeEventListener("touchmove", this.handleTouchMove);
-    window.removeEventListener("touchend", this.handleTouchEnd);
-    window.removeEventListener("touchcancel", this.handleTouchEnd);
-    window.removeEventListener("scroll", this.handleScroll);
     document.removeEventListener("visibilitychange", this.handleVisibilityChange);
     window.removeEventListener("resize", this.handleResize);
 
@@ -564,10 +560,6 @@ export class PortfolioEngine implements EngineController {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
     }
-    if (this.intersectionObserver) {
-      this.intersectionObserver.disconnect();
-      this.intersectionObserver = null;
-    }
     if (this.motionMediaQuery) {
       this.motionMediaQuery.removeEventListener("change", this.handleReducedMotionChange);
       this.motionMediaQuery = null;
@@ -578,12 +570,26 @@ export class PortfolioEngine implements EngineController {
     if (!this.canvas || !this.gl) return;
     const width = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const height = Math.max(1, this.canvas.clientHeight || window.innerHeight);
+
+    // Ignore minor vertical-only mobile address-bar shifts during scroll so the
+    // WebGL drawing buffer never clears/blinks mid-scroll
+    if (
+      width === this.lastCanvasCssW &&
+      Math.abs(height - this.lastCanvasCssH) < 160 &&
+      window.innerWidth < 768
+    ) {
+      return;
+    }
+
+    this.lastCanvasCssW = width;
+    this.lastCanvasCssH = height;
+
     const dpr = Math.min(
       window.devicePixelRatio || 1,
       QUALITY_TIER_MAX_DPR[this.telemetry.qualityTier],
     );
 
-    this.resizeCanvas(width, height, dpr);
+    const resized = this.resizeCanvas(width, height, dpr);
     this.fluid?.setViewportSize(width, height);
     this.particles?.setViewport(width, height, dpr);
     this.spheres?.setViewportSize(width, height);
@@ -594,8 +600,9 @@ export class PortfolioEngine implements EngineController {
     };
     this.emitTelemetry();
 
-    if (this.telemetry.reducedMotion || this.manualPaused) {
-      this.renderSingleFrame(0.016, false);
+    // Synchronously repaint immediately after any buffer resize so WebGL never flashes blank
+    if (resized || this.telemetry.reducedMotion || this.manualPaused) {
+      this.renderSingleFrame(0, false);
     }
   };
 
@@ -682,206 +689,6 @@ export class PortfolioEngine implements EngineController {
     );
   };
 
-  private readonly handleTouchStart = (event: TouchEvent): void => {
-    const touch = event.changedTouches[0];
-    if (!touch) return;
-    const width = window.innerWidth || 1;
-    const height = window.innerHeight || 1;
-    const nx = clamp(touch.clientX / width, 0, 1);
-    const ny = clamp(1 - touch.clientY / height, 0, 1);
-
-    this.activeTouchId = touch.identifier;
-    this.isTouching = true;
-    this.lastTouchX = nx;
-    this.lastTouchY = ny;
-    this.coastWakeY = ny;
-    this.hasPendingTouch = false;
-    this.pendingTouchStartX = nx;
-    this.pendingTouchStartY = ny;
-    this.pendingTouchEndX = nx;
-    this.pendingTouchEndY = ny;
-    this.pendingScrollDeltaY = 0;
-    this.lastTouchTime = performance.now();
-    this.lastTouchMoveTime = this.lastTouchTime;
-    this.lastScrollY = window.scrollY || 0;
-    this.pointerNdc.x = nx * 2 - 1;
-    this.pointerNdc.y = ny * 2 - 1;
-  };
-
-  private readonly handleTouchMove = (event: TouchEvent): void => {
-    if (
-      !this.fluid ||
-      this.telemetry.paused ||
-      this.telemetry.reducedMotion ||
-      this.telemetry.qualityTier === "static"
-    ) {
-      return;
-    }
-
-    let touch: Touch | undefined;
-    if (this.activeTouchId !== null) {
-      for (let i = 0; i < event.touches.length; i += 1) {
-        const candidate = event.touches[i];
-        if (candidate && candidate.identifier === this.activeTouchId) {
-          touch = candidate;
-          break;
-        }
-      }
-    }
-    touch ??= event.touches[0];
-    if (!touch) return;
-
-    const width = window.innerWidth || 1;
-    const height = window.innerHeight || 1;
-    const nx = clamp(touch.clientX / width, 0, 1);
-    const ny = clamp(1 - touch.clientY / height, 0, 1);
-
-    const now = performance.now();
-    this.lastTouchTime = now;
-    this.lastTouchMoveTime = now;
-    this.lastScrollY = window.scrollY || 0;
-    this.pointerNdc.x = nx * 2 - 1;
-    this.pointerNdc.y = ny * 2 - 1;
-
-    // Pure-JS queue only — never invoke synchronous WebGL splats inside high-rate touchmove events
-    if (!this.hasPendingTouch) {
-      this.pendingTouchStartX = this.lastTouchX;
-      this.pendingTouchStartY = this.lastTouchY;
-    }
-    this.pendingTouchEndX = nx;
-    this.pendingTouchEndY = ny;
-    this.hasPendingTouch = true;
-
-    this.lastTouchX = nx;
-    this.lastTouchY = ny;
-    this.coastWakeY = ny;
-  };
-
-  private readonly handleTouchEnd = (event: TouchEvent): void => {
-    if (this.activeTouchId !== null) {
-      let ended = false;
-      for (let i = 0; i < event.changedTouches.length; i += 1) {
-        if (event.changedTouches[i]?.identifier === this.activeTouchId) {
-          ended = true;
-          break;
-        }
-      }
-      if (!ended) return;
-    }
-
-    this.isTouching = false;
-    this.activeTouchId = null;
-    this.lastTouchTime = performance.now();
-    this.lastScrollY = window.scrollY || 0;
-  };
-
-  private readonly handleScroll = (): void => {
-    const currentScrollY = window.scrollY || 0;
-    const deltaScrollY = currentScrollY - this.lastScrollY;
-    this.lastScrollY = currentScrollY;
-
-    if (
-      !this.fluid ||
-      this.telemetry.paused ||
-      this.telemetry.reducedMotion ||
-      this.telemetry.qualityTier === "static" ||
-      Math.abs(deltaScrollY) < 1
-    ) {
-      return;
-    }
-
-    const now = performance.now();
-    // Queue scroll delta for post-touch inertial coasting or throttled touch drag;
-    // flushed at most once per paced animation frame so scrolling never stalls the GPU
-    const isPostTouchCoast = !this.isTouching && now - this.lastTouchTime < 950;
-    const isThrottledTouchDrag = this.isTouching && now - this.lastTouchMoveTime > 50;
-    if (!isPostTouchCoast && !isThrottledTouchDrag) return;
-
-    this.pendingScrollDeltaY += deltaScrollY;
-  };
-
-  private flushMobileTouchImpulses(): void {
-    if (!this.fluid) {
-      this.hasPendingTouch = false;
-      this.pendingScrollDeltaY = 0;
-      return;
-    }
-
-    // Normalize velocity against active FBO resolution (192 high, 128 med, 96 low)
-    // so coarser mobile grids never move fluid faster than desktop
-    const velGridScale = Math.min(1, 1 / (this.fluid.velocityTexelSize.x * 192));
-
-    if (this.hasPendingTouch) {
-      this.hasPendingTouch = false;
-      this.pendingScrollDeltaY = 0;
-
-      const deltaX = this.pendingTouchEndX - this.pendingTouchStartX;
-      const deltaY = this.pendingTouchEndY - this.pendingTouchStartY;
-      const dist = Math.hypot(deltaX, deltaY);
-      if (dist < 0.002) return;
-
-      // Calm, viscous thumb smear capped to at most 2 splats per paced frame
-      const forceScale = 230 * this.uniforms.pointerForce * velGridScale;
-      const maxSpeed = 145 * velGridScale + 35;
-      const rawVx = clamp(deltaX * forceScale, -maxSpeed, maxSpeed);
-      const rawVy = clamp(deltaY * forceScale, -maxSpeed, maxSpeed);
-      this.smoothedVx = this.smoothedVx * 0.55 + rawVx * 0.45;
-      this.smoothedVy = this.smoothedVy * 0.55 + rawVy * 0.45;
-
-      const speed = Math.hypot(this.smoothedVx, this.smoothedVy);
-      const steps = dist > 0.065 ? 2 : 1;
-      const invSteps = 1 / steps;
-      const velRadius = clamp(0.0038 + (speed / 220) * 0.0034, 0.0038, 0.0072);
-      const curlBias =
-        Math.sin(this.elapsedTime * 3.2 + this.pendingTouchEndY * 6.0) * speed * 0.08;
-
-      for (let s = 1; s <= steps; s += 1) {
-        const t = s * invSteps;
-        const ix = this.pendingTouchStartX + deltaX * t;
-        const iy = this.pendingTouchStartY + deltaY * t;
-        this.fluid.splatVelocity(
-          ix,
-          iy,
-          (this.smoothedVx + curlBias) * (0.72 + 0.28 * invSteps),
-          this.smoothedVy * (0.72 + 0.28 * invSteps),
-          velRadius,
-        );
-      }
-      return;
-    }
-
-    if (Math.abs(this.pendingScrollDeltaY) < 1.5) {
-      this.pendingScrollDeltaY = 0;
-      return;
-    }
-
-    const deltaScrollY = this.pendingScrollDeltaY;
-    this.pendingScrollDeltaY = 0;
-
-    const height = window.innerHeight || 1;
-    const normDeltaY = deltaScrollY / height;
-    const maxCoast = 110 * velGridScale + 25;
-    const wakeVy = clamp(
-      normDeltaY * 185 * this.uniforms.pointerForce * velGridScale,
-      -maxCoast,
-      maxCoast,
-    );
-    const lateralCurl =
-      this.smoothedVx * 0.22 + Math.sin(this.elapsedTime * 2.8) * Math.abs(wakeVy) * 0.08;
-
-    const nextY = clamp(this.coastWakeY + normDeltaY * 0.45, 0.14, 0.86);
-    const midY = (this.coastWakeY + nextY) * 0.5;
-    this.coastWakeY = nextY;
-
-    const velRadius = clamp(
-      0.0042 + Math.min(Math.abs(normDeltaY) * 0.03, 0.0032),
-      0.0042,
-      0.0074,
-    );
-
-    this.fluid.splatVelocity(this.lastTouchX, midY, lateralCurl, wakeVy, velRadius);
-  }
-
   private readonly handleVisibilityChange = (): void => {
     this.tabHidden = document.hidden;
     this.syncRunningState();
@@ -916,7 +723,6 @@ export class PortfolioEngine implements EngineController {
     const shouldPause =
       this.manualPaused ||
       this.tabHidden ||
-      this.canvasOffscreen ||
       this.telemetry.reducedMotion ||
       this.telemetry.qualityTier === "static" ||
       this.telemetry.webglVersion === "fallback";
@@ -924,7 +730,7 @@ export class PortfolioEngine implements EngineController {
     this.telemetry = {
       ...this.telemetry,
       paused: shouldPause,
-      offscreen: this.canvasOffscreen,
+      offscreen: false,
     };
 
     if (shouldPause) {
@@ -981,8 +787,13 @@ export class PortfolioEngine implements EngineController {
     this.smoothedVx *= Math.exp(-dt * 7.5);
     this.smoothedVy *= Math.exp(-dt * 7.5);
 
-    // Flush queued mobile touch/scroll impulses once per paced frame (prevents touch GPU stalls)
-    this.flushMobileTouchImpulses();
+    // Progressive Stage 2 & 3 shader/buffer compilation across frames (zero cold-start stall)
+    this.bootFrame += 1;
+    if (this.bootFrame === 2 && !this.particles) {
+      this.initParticlesStage();
+    } else if (this.bootFrame === 5 && !this.spheres) {
+      this.initSpheresStage();
+    }
 
     // Ultra-gentle pure-velocity planetary drift
     if (now - this.lastAmbientPulse > 3400 && this.fluid) {
@@ -1225,7 +1036,7 @@ export class PortfolioEngine implements EngineController {
   }
 
   private renderSingleFrame(dt: number, advanceFluid: boolean): void {
-    if (!this.gl || !this.fluid || !this.particles) return;
+    if (!this.gl || !this.fluid) return;
 
     if (advanceFluid) {
       this.fluid.step(dt, this.uniforms);
@@ -1236,16 +1047,18 @@ export class PortfolioEngine implements EngineController {
       this.telemetry.theme === "light",
     );
 
-    this.particles.update(
-      dt,
-      this.elapsedTime,
-      this.uniforms,
-      this.pointerNdc,
-      this.fluid.velocityTexture,
-      this.fluid.dyeTexture,
-      this.fluid.curlTexture,
-    );
-    this.particles.render();
+    if (this.particles) {
+      this.particles.update(
+        dt,
+        this.elapsedTime,
+        this.uniforms,
+        this.pointerNdc,
+        this.fluid.velocityTexture,
+        this.fluid.dyeTexture,
+        this.fluid.curlTexture,
+      );
+      this.particles.render();
+    }
 
     if (this.spheres) {
       this.spheres.update(

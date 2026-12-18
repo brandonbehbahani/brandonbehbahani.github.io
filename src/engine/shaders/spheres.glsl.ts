@@ -272,6 +272,8 @@ export const SPHERE_VERT = /* glsl */ `
 export const SPHERE_FRAG = /* glsl */ `
   precision highp float;
 
+  uniform float uFade;
+
   varying vec2 vLocalPos;
   varying vec3 vColor;
   varying float vOpacity;
@@ -281,7 +283,7 @@ export const SPHERE_FRAG = /* glsl */ `
     if (r > 1.0 || vOpacity <= 0.001) discard;
 
     float edge = 1.0 - smoothstep(0.84, 1.0, r);
-    float alpha = edge * vOpacity;
+    float alpha = edge * vOpacity * uFade;
 
     gl_FragColor = vec4(vColor, alpha);
   }

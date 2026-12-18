@@ -170,6 +170,78 @@
   );
 }
 
+/* Instant Stage-0 zero-JS atmospheric backdrop (exact match to WebGL Dark & Light fluid palettes) */
+.fluid-instant-backdrop {
+  background:
+    radial-gradient(
+      ellipse 46% 38% at 18% 30%,
+      rgba(0, 184, 158, 0.22) 0%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 48% 42% at 78% 26%,
+      rgba(107, 30, 209, 0.28) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 44% 38% at 26% 74%,
+      rgba(13, 87, 224, 0.24) 0%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 46% 42% at 84% 72%,
+      rgba(214, 31, 122, 0.25) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 38% 34% at 52% 48%,
+      rgba(72, 24, 152, 0.16) 0%,
+      transparent 65%
+    ),
+    linear-gradient(180deg, #05060c 0%, #090d17 100%);
+}
+
+:root[data-theme="light"] .fluid-instant-backdrop {
+  background:
+    radial-gradient(
+      ellipse 46% 38% at 18% 30%,
+      rgba(15, 118, 128, 0.16) 0%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 48% 42% at 78% 26%,
+      rgba(92, 74, 148, 0.14) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 44% 38% at 26% 74%,
+      rgba(28, 105, 158, 0.15) 0%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 46% 42% at 84% 72%,
+      rgba(194, 69, 105, 0.15) 0%,
+      transparent 70%
+    ),
+    linear-gradient(180deg, #f1efea 0%, #e4e0d8 100%);
+}
+
+.fluid-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 42%,
+    rgba(6, 7, 13, 0.52) 100%
+  );
+}
+
+:root[data-theme="light"] .fluid-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 54%,
+    rgba(212, 205, 194, 0.34) 100%
+  );
+}
+
 .hairline-grid {
   background-image:
     linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),

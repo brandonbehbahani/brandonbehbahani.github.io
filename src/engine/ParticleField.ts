@@ -31,6 +31,7 @@ export class ParticleField {
 
   private isLightMode = true;
   private dpr = 1;
+  private fade = 0;
   private aspect = 16 / 9;
   private camX = 0;
   private camY = 0;
@@ -71,6 +72,10 @@ export class ParticleField {
 
   public get topology(): ParticleTopology {
     return this.targetTopology;
+  }
+
+  public setFadeInstant(): void {
+    this.fade = 1;
   }
 
   public setLightMode(isLight: boolean): void {
@@ -205,6 +210,10 @@ export class ParticleField {
     this.weights.wake += (goalWake - this.weights.wake) * damp;
     this.weights.network += (goalNetwork - this.weights.network) * damp;
 
+    if (this.fade < 1) {
+      this.fade = Math.min(1, this.fade + Math.min(dt, 0.05) * 2.4);
+    }
+
     this.elapsedTime = elapsedTime;
     this.curlStrength = uniforms.curlStrength;
     this.pointerForce = uniforms.pointerForce;
@@ -258,6 +267,7 @@ export class ParticleField {
     this.prog.set1f("uPointerForce", this.pointerForce);
     this.prog.set1f("uBloomIntensity", this.bloomIntensity);
     this.prog.set1f("uChromaticShift", this.chromaticShift);
+    this.prog.set1f("uFade", this.fade);
     this.prog.set1f("uLightMode", this.isLightMode ? 1.0 : 0.0);
     this.prog.set1f("uWeightLattice", this.weights.lattice / sum);
     this.prog.set1f("uWeightWake", this.weights.wake / sum);

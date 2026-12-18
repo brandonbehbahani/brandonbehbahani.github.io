@@ -221,6 +221,7 @@ export const PARTICLE_FRAG = /* glsl */ `
 
   uniform float uBloomIntensity;
   uniform float uChromaticShift;
+  uniform float uFade;
 
   varying vec3 vColor;
   varying float vAlpha;
@@ -243,7 +244,7 @@ export const PARTICLE_FRAG = /* glsl */ `
     );
 
     vec3 finalColor = vColor * chromaTint * (core * 1.05 + halo * 0.75);
-    float alpha = clamp((core * 0.82 + halo * 0.42) * vAlpha, 0.0, 1.0);
+    float alpha = clamp((core * 0.82 + halo * 0.42) * vAlpha * uFade, 0.0, 1.0);
 
     gl_FragColor = vec4(finalColor, alpha);
   }

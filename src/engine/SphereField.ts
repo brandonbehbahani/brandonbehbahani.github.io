@@ -83,6 +83,7 @@ export class SphereField {
   private count = 0;
   private aspectRatio = 16 / 9;
   private isLightMode: boolean;
+  private fade = 0;
   private spawnScanCursor = 0;
   private pendingSpawn: { x: number; y: number; vx: number; vy: number } | null = null;
   private targetTopology: ParticleTopology = "fluid-wake";
@@ -117,6 +118,10 @@ export class SphereField {
 
   public setTopology(topology: ParticleTopology): void {
     this.targetTopology = topology;
+  }
+
+  public setFadeInstant(): void {
+    this.fade = 1;
   }
 
   public setLightMode(isLight: boolean): void {
@@ -281,6 +286,10 @@ export class SphereField {
     this.weights.wake += (goalWake - this.weights.wake) * damp;
     this.weights.network += (goalNetwork - this.weights.network) * damp;
 
+    if (this.fade < 1) {
+      this.fade = Math.min(1, this.fade + safeDt * 2.2);
+    }
+
     const sum = Math.max(
       0.0001,
       this.weights.lattice + this.weights.wake + this.weights.network,
@@ -341,6 +350,7 @@ export class SphereField {
     this.renderProg.setTex("uDyeTex", 2, this.latestDyeTex);
     this.renderProg.set1f("uAspectRatio", this.aspectRatio);
     this.renderProg.set1f("uLightMode", this.isLightMode ? 1.0 : 0.0);
+    this.renderProg.set1f("uFade", this.fade);
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     const posLoc = this.renderProg.attrib("position");
