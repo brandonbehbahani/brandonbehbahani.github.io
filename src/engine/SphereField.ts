@@ -1,4 +1,15 @@
-import * as THREE from "three";
+import {
+  clamp,
+  createDataTexture,
+  createDoubleFBO,
+  GLProgram,
+  probePositionFormat,
+  type GLContext,
+  type GLDoubleFBO,
+  type GLFormatSpec,
+  type GLFullscreenQuad,
+  type Vec2,
+} from "./gl";
 import {
   SPHERE_ADVECT_FRAG,
   SPHERE_FRAG,
@@ -29,133 +40,49 @@ export const QUALITY_TIER_SPHERES: Readonly<Record<QualityTier, number>> = {
   static: 0,
 };
 
-interface DoubleFBO {
-  read: THREE.WebGLRenderTarget;
-  write: THREE.WebGLRenderTarget;
-  swap(): void;
-  dispose(): void;
-}
-
-function probePositionTargetType(renderer: THREE.WebGLRenderer): THREE.TextureDataType {
-  const gl = renderer.getContext();
-  const tryType = (type: THREE.TextureDataType): boolean => {
-    const rt = new THREE.WebGLRenderTarget(4, 4, {
-      type,
-      format: THREE.RGBAFormat,
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      depthBuffer: false,
-      stencilBuffer: false,
-    });
-    const prev = renderer.getRenderTarget();
-    try {
-      renderer.setRenderTarget(rt);
-      return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-    } catch {
-      return false;
-    } finally {
-      renderer.setRenderTarget(prev);
-      rt.dispose();
-    }
-  };
-
-  if (tryType(THREE.FloatType)) return THREE.FloatType;
-  if (tryType(THREE.HalfFloatType)) return THREE.HalfFloatType;
-  return THREE.UnsignedByteType;
-}
-
-function createDataTexture(
-  data: Float32Array,
-  size: number,
-  type: THREE.TextureDataType,
-): THREE.DataTexture {
-  if (type === THREE.HalfFloatType) {
-    const half = new Uint16Array(data.length);
-    for (let i = 0; i < data.length; i += 1) {
-      half[i] = THREE.DataUtils.toHalfFloat(data[i] ?? 0);
-    }
-    const tex = new THREE.DataTexture(
-      half,
-      size,
-      size,
-      THREE.RGBAFormat,
-      THREE.HalfFloatType,
-    );
-    tex.minFilter = THREE.NearestFilter;
-    tex.magFilter = THREE.NearestFilter;
-    tex.needsUpdate = true;
-    return tex;
+const SPHERE_COPY_FRAG = /* glsl */ `
+  precision highp float;
+  varying vec2 vUv;
+  uniform sampler2D uSource;
+  void main() {
+    gl_FragColor = texture2D(uSource, vUv);
   }
+`;
 
-  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.FloatType);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createDoublePositionFBO(size: number, type: THREE.TextureDataType): DoubleFBO {
-  const opts: THREE.RenderTargetOptions = {
-    type,
-    format: THREE.RGBAFormat,
-    minFilter: THREE.NearestFilter,
-    magFilter: THREE.NearestFilter,
-    wrapS: THREE.ClampToEdgeWrapping,
-    wrapT: THREE.ClampToEdgeWrapping,
-    depthBuffer: false,
-    stencilBuffer: false,
-  };
-  let read = new THREE.WebGLRenderTarget(size, size, opts);
-  let write = new THREE.WebGLRenderTarget(size, size, opts);
-  return {
-    get read() {
-      return read;
-    },
-    get write() {
-      return write;
-    },
-    swap() {
-      const tmp = read;
-      read = write;
-      write = tmp;
-    },
-    dispose() {
-      read.dispose();
-      write.dispose();
-    },
-  };
-}
+// 6 vertices (2 triangles) per unit [-1..1] quad
+const QUAD_CORNERS: ReadonlyArray<[number, number]> = [
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [-1, 1],
+  [1, -1],
+  [1, 1],
+];
 
 /**
- * Flat 2D fluid-embedded Pink, Purple, and Blue geometric discs.
- * Uses a 14x14 GPGPU ping-pong FBO with heavily damped velocity advection and
- * pairwise non-overlapping PBD separation so discs glide calmly inside the fluid
- * with zero jitter, zero overlap, and zero 3D dome shading.
+ * Zero-dependency native WebGL2/1 flat 2D fluid-embedded geometric discs.
+ * Uses a 12x12 GPGPU ping-pong FBO with damped velocity advection and pairwise PBD
+ * non-overlapping separation.
  */
 export class SphereField {
-  private readonly renderer: THREE.WebGLRenderer;
-  private readonly posTargetType: THREE.TextureDataType;
+  private readonly gl: GLContext;
+  private readonly quad: GLFullscreenQuad;
+  private readonly posFmt: GLFormatSpec;
 
-  private readonly simScene: THREE.Scene;
-  private readonly simCamera: THREE.OrthographicCamera;
-  private readonly simQuadGeo: THREE.PlaneGeometry;
-  private readonly simMesh: THREE.Mesh;
-  private readonly copyMat: THREE.ShaderMaterial;
-  private readonly advectMat: THREE.ShaderMaterial;
+  private readonly copyProg: GLProgram;
+  private readonly advectProg: GLProgram;
+  private readonly renderProg: GLProgram;
 
-  private readonly renderScene: THREE.Scene;
-  private readonly renderCamera: THREE.OrthographicCamera;
-  private readonly renderMat: THREE.ShaderMaterial;
-
-  private geometry: THREE.InstancedBufferGeometry | null = null;
-  private mesh: THREE.Mesh | null = null;
-  private posFBO: DoubleFBO | null = null;
-  private initPosTex: THREE.DataTexture | null = null;
-  private homeTex: THREE.DataTexture | null = null;
-  private metaTex: THREE.DataTexture | null = null;
+  private vbo: WebGLBuffer | null = null;
+  private posFBO: GLDoubleFBO | null = null;
+  private initPosTex: WebGLTexture | null = null;
+  private homeTex: WebGLTexture | null = null;
+  private metaTex: WebGLTexture | null = null;
+  private latestDyeTex: WebGLTexture | null = null;
 
   private count = 0;
   private aspectRatio = 16 / 9;
+  private isLightMode: boolean;
   private spawnScanCursor = 0;
   private pendingSpawn: { x: number; y: number; vx: number; vy: number } | null = null;
   private targetTopology: ParticleTopology = "fluid-wake";
@@ -165,76 +92,21 @@ export class SphereField {
     network: 0,
   };
 
-  constructor(renderer: THREE.WebGLRenderer, initialCount: number, isLightMode: boolean) {
-    this.renderer = renderer;
-    this.posTargetType = probePositionTargetType(renderer);
+  constructor(
+    gl: GLContext,
+    isWebGL2: boolean,
+    quad: GLFullscreenQuad,
+    initialCount: number,
+    isLightMode: boolean,
+  ) {
+    this.gl = gl;
+    this.quad = quad;
+    this.isLightMode = isLightMode;
+    this.posFmt = probePositionFormat(gl, isWebGL2);
 
-    this.simScene = new THREE.Scene();
-    this.simCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this.simQuadGeo = new THREE.PlaneGeometry(2, 2);
-
-    this.copyMat = new THREE.ShaderMaterial({
-      vertexShader: SPHERE_QUAD_VERT,
-      fragmentShader: /* glsl */ `
-        precision highp float;
-        varying vec2 vUv;
-        uniform sampler2D uSource;
-        void main() {
-          gl_FragColor = texture2D(uSource, vUv);
-        }
-      `,
-      uniforms: {
-        uSource: { value: null },
-      },
-      depthTest: false,
-      depthWrite: false,
-      blending: THREE.NoBlending,
-    });
-
-    this.advectMat = new THREE.ShaderMaterial({
-      vertexShader: SPHERE_QUAD_VERT,
-      fragmentShader: SPHERE_ADVECT_FRAG,
-      uniforms: {
-        uPosTex: { value: null },
-        uHomeTex: { value: null },
-        uMetaTex: { value: null },
-        uVelocityTex: { value: null },
-        uVelTexelSize: { value: new THREE.Vector2(1 / 128, 1 / 128) },
-        uAspectRatio: { value: this.aspectRatio },
-        uDt: { value: 0.016 },
-        uWeightLattice: { value: 0 },
-        uWeightWake: { value: 1 },
-        uWeightNetwork: { value: 0 },
-        uSpawnActive: { value: 0 },
-        uSpawnPos: { value: new THREE.Vector2(0.5, 0.5) },
-        uSpawnVel: { value: new THREE.Vector2(0, 0) },
-        uSpawnStartIdx: { value: 0 },
-      },
-      depthTest: false,
-      depthWrite: false,
-      blending: THREE.NoBlending,
-    });
-
-    this.simMesh = new THREE.Mesh(this.simQuadGeo, this.copyMat);
-    this.simScene.add(this.simMesh);
-
-    this.renderScene = new THREE.Scene();
-    this.renderCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
-    this.renderMat = new THREE.ShaderMaterial({
-      vertexShader: SPHERE_VERT,
-      fragmentShader: SPHERE_FRAG,
-      uniforms: {
-        uPosTex: { value: null },
-        uMetaTex: { value: null },
-        uDyeTex: { value: null },
-        uAspectRatio: { value: this.aspectRatio },
-        uLightMode: { value: isLightMode ? 1.0 : 0.0 },
-      },
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-      blending: THREE.NormalBlending,
-    });
+    this.copyProg = new GLProgram(gl, SPHERE_QUAD_VERT, SPHERE_COPY_FRAG);
+    this.advectProg = new GLProgram(gl, SPHERE_QUAD_VERT, SPHERE_ADVECT_FRAG);
+    this.renderProg = new GLProgram(gl, SPHERE_VERT, SPHERE_FRAG);
 
     this.rebuild(initialCount);
   }
@@ -248,19 +120,13 @@ export class SphereField {
   }
 
   public setLightMode(isLight: boolean): void {
-    this.renderMat.uniforms["uLightMode"]!.value = isLight ? 1.0 : 0.0;
+    this.isLightMode = isLight;
   }
 
   public setViewportSize(width: number, height: number): void {
     this.aspectRatio = Math.max(1, width) / Math.max(1, height);
-    this.advectMat.uniforms["uAspectRatio"]!.value = this.aspectRatio;
-    this.renderMat.uniforms["uAspectRatio"]!.value = this.aspectRatio;
   }
 
-  /**
-   * Queues a single parked offscreen disc to be injected into the pool at an edge nozzle
-   * with matching inward jet velocity on the next advection step (zero onscreen popping).
-   */
   public queueSpawn(x: number, y: number, vx: number, vy: number): void {
     if (this.count === 0) return;
     this.pendingSpawn = { x, y, vx, vy };
@@ -268,20 +134,26 @@ export class SphereField {
 
   public resetPositions(): void {
     if (!this.posFBO || !this.initPosTex) return;
-    this.copyMat.uniforms["uSource"]!.value = this.initPosTex;
-    this.simMesh.material = this.copyMat;
+    const gl = this.gl;
+    gl.disable(gl.BLEND);
+    this.copyProg.use();
+    this.copyProg.setTex("uSource", 0, this.initPosTex);
 
-    const prevTarget = this.renderer.getRenderTarget();
-    this.renderer.setRenderTarget(this.posFBO.read);
-    this.renderer.render(this.simScene, this.simCamera);
-    this.renderer.setRenderTarget(this.posFBO.write);
-    this.renderer.render(this.simScene, this.simCamera);
-    this.renderer.setRenderTarget(prevTarget);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.posFBO.read.fbo);
+    gl.viewport(0, 0, GPGPU_GRID, GPGPU_GRID);
+    this.quad.draw(this.copyProg);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.posFBO.write.fbo);
+    gl.viewport(0, 0, GPGPU_GRID, GPGPU_GRID);
+    this.quad.draw(this.copyProg);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   public rebuild(sphereCount: number): void {
+    const gl = this.gl;
     const clamped = Math.min(MAX_DISCS, Math.max(0, Math.floor(sphereCount)));
-    if (clamped === this.count && this.mesh) return;
+    if (clamped === this.count && this.vbo) return;
 
     this.disposeDynamicResources();
     this.count = clamped;
@@ -291,12 +163,11 @@ export class SphereField {
     const initPosData = new Float32Array(totalTexels * 4);
     const homeData = new Float32Array(totalTexels * 4);
     const metaData = new Float32Array(totalTexels * 4);
-    const dataUvs = new Float32Array(clamped * 2);
+    // 6 vertices per disc, 4 floats per vertex: [quadX, quadY, dataU, dataV]
+    const quadVerts = new Float32Array(clamped * 6 * 4);
 
     const rand = mulberry32(20260417);
 
-    // Park unused texels far offscreen; reserve ~38% of active pool offscreen so
-    // incoming edge jets immediately have fresh discs ready to inject into the scene
     for (let i = 0; i < totalTexels; i += 1) {
       initPosData[i * 4] = -10;
       initPosData[i * 4 + 1] = -10;
@@ -305,7 +176,6 @@ export class SphereField {
 
     const initialVisible = Math.max(24, Math.floor(clamped * 0.58));
 
-    // 14 distributed network cluster hubs in [0..1] UV space
     const hubCount = 14;
     const hubs: Array<[number, number]> = [];
     for (let h = 0; h < hubCount; h += 1) {
@@ -314,7 +184,6 @@ export class SphereField {
       hubs.push([0.5 + Math.cos(angle) * r * 1.15, 0.5 + Math.sin(angle) * r * 0.9]);
     }
 
-    // Cleanly spaced non-overlapping initial Poisson-like stratified grid
     const cols = Math.ceil(Math.sqrt(initialVisible * 1.6));
     const rows = Math.ceil(initialVisible / cols);
     const cellW = 0.9 / Math.max(1, cols);
@@ -323,8 +192,17 @@ export class SphereField {
     for (let i = 0; i < clamped; i += 1) {
       const tx = i % GPGPU_GRID;
       const ty = Math.floor(i / GPGPU_GRID);
-      dataUvs[i * 2] = (tx + 0.5) / GPGPU_GRID;
-      dataUvs[i * 2 + 1] = (ty + 0.5) / GPGPU_GRID;
+      const dataU = (tx + 0.5) / GPGPU_GRID;
+      const dataV = (ty + 0.5) / GPGPU_GRID;
+
+      const vBase = i * 6 * 4;
+      for (let c = 0; c < 6; c += 1) {
+        const corner = QUAD_CORNERS[c]!;
+        quadVerts[vBase + c * 4] = corner[0];
+        quadVerts[vBase + c * 4 + 1] = corner[1];
+        quadVerts[vBase + c * 4 + 2] = dataU;
+        quadVerts[vBase + c * 4 + 3] = dataV;
+      }
 
       const i4 = i * 4;
       const gridIdx = i % initialVisible;
@@ -335,51 +213,31 @@ export class SphereField {
       const latY = 0.07 + (row + 0.5) * cellH;
 
       if (i < initialVisible) {
-        // Confine jitter strictly inside inner 45% of each cell so discs start 100% separated
-        initPosData[i4] = THREE.MathUtils.clamp(
-          latX + (rand() - 0.5) * cellW * 0.45,
-          0.03,
-          0.97,
-        );
-        initPosData[i4 + 1] = THREE.MathUtils.clamp(
-          latY + (rand() - 0.5) * cellH * 0.45,
-          0.03,
-          0.97,
-        );
+        initPosData[i4] = clamp(latX + (rand() - 0.5) * cellW * 0.45, 0.03, 0.97);
+        initPosData[i4 + 1] = clamp(latY + (rand() - 0.5) * cellH * 0.45, 0.03, 0.97);
       } else {
-        // Reserve pool parked offscreen, ready to flow in inside edge fluid injections
         initPosData[i4] = -10;
         initPosData[i4 + 1] = -10;
       }
       initPosData[i4 + 2] = 0;
       initPosData[i4 + 3] = 0;
 
-      // Network hub target (well-spaced ring around hub so discs don't stack on top of each other)
       const hubIdx = i % hubCount;
       const hubA = hubs[hubIdx]!;
       const localAngle =
         ((Math.floor(i / hubCount) * 2.39996) % (Math.PI * 2)) + rand() * 0.2;
       const ringR = 0.025 + Math.sqrt((Math.floor(i / hubCount) + 1) / 14) * 0.085;
-      const netX = THREE.MathUtils.clamp(
-        hubA[0] + Math.cos(localAngle) * ringR,
-        0.05,
-        0.95,
-      );
-      const netY = THREE.MathUtils.clamp(
-        hubA[1] + Math.sin(localAngle) * ringR,
-        0.05,
-        0.95,
-      );
+      const netX = clamp(hubA[0] + Math.cos(localAngle) * ringR, 0.05, 0.95);
+      const netY = clamp(hubA[1] + Math.sin(localAngle) * ringR, 0.05, 0.95);
 
       homeData[i4] = latX;
       homeData[i4 + 1] = latY;
       homeData[i4 + 2] = netX;
       homeData[i4 + 3] = netY;
 
-      // Small varied 2D flat disc radii (~3.5px tiny dots to ~10.5px crisp discs)
       const sizeRoll = Math.pow(rand(), 2.2);
       const radiusNdc = 0.0042 + sizeRoll * 0.0096;
-      const colorIndex = i % 3; // 0 = Pink, 1 = Purple, 2 = Blue
+      const colorIndex = i % 3;
       const inertia = 1.15 - sizeRoll * 0.45;
       const opacity = 0.58 + rand() * 0.28;
 
@@ -389,36 +247,30 @@ export class SphereField {
       metaData[i4 + 3] = opacity;
     }
 
-    this.initPosTex = createDataTexture(initPosData, GPGPU_GRID, this.posTargetType);
-    this.homeTex = createDataTexture(homeData, GPGPU_GRID, this.posTargetType);
-    this.metaTex = createDataTexture(metaData, GPGPU_GRID, this.posTargetType);
-    this.posFBO = createDoublePositionFBO(GPGPU_GRID, this.posTargetType);
+    this.initPosTex = createDataTexture(gl, initPosData, GPGPU_GRID, this.posFmt);
+    this.homeTex = createDataTexture(gl, homeData, GPGPU_GRID, this.posFmt);
+    this.metaTex = createDataTexture(gl, metaData, GPGPU_GRID, this.posFmt);
+    this.posFBO = createDoubleFBO(gl, GPGPU_GRID, GPGPU_GRID, this.posFmt, gl.NEAREST);
 
     this.resetPositions();
 
-    // Pure flat 2D instanced quads (2 triangles per disc — crisp SDF circles, zero 3D!)
-    const baseQuad = new THREE.PlaneGeometry(2, 2);
-    const instanced = new THREE.InstancedBufferGeometry();
-    instanced.index = baseQuad.index;
-    instanced.attributes = { ...baseQuad.attributes };
-    instanced.instanceCount = clamped;
-    instanced.setAttribute("aDataUv", new THREE.InstancedBufferAttribute(dataUvs, 2));
-
-    this.geometry = instanced;
-    this.mesh = new THREE.Mesh(instanced, this.renderMat);
-    this.mesh.frustumCulled = false;
-    this.renderScene.add(this.mesh);
+    const vbo = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, quadVerts, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    this.vbo = vbo;
   }
 
   public update(
     dt: number,
     _uniforms: ShaderUniformConfig,
-    velocityTex: THREE.Texture,
-    velTexelSize: THREE.Vector2,
-    dyeTex: THREE.Texture,
+    velocityTex: WebGLTexture,
+    velTexelSize: Vec2,
+    dyeTex: WebGLTexture,
   ): void {
     if (!this.posFBO || !this.homeTex || !this.metaTex || this.count === 0) return;
 
+    const gl = this.gl;
     const safeDt = Math.min(Math.max(dt, 0.001), 0.035);
     const damp = 1 - Math.exp(-safeDt * 3.2);
     const goalLattice = this.targetTopology === "lattice" ? 1 : 0;
@@ -434,84 +286,109 @@ export class SphereField {
       this.weights.lattice + this.weights.wake + this.weights.network,
     );
 
-    this.advectMat.uniforms["uPosTex"]!.value = this.posFBO.read.texture;
-    this.advectMat.uniforms["uHomeTex"]!.value = this.homeTex;
-    this.advectMat.uniforms["uMetaTex"]!.value = this.metaTex;
-    this.advectMat.uniforms["uVelocityTex"]!.value = velocityTex;
-    (this.advectMat.uniforms["uVelTexelSize"]!.value as THREE.Vector2).copy(velTexelSize);
-    this.advectMat.uniforms["uDt"]!.value = safeDt;
-    this.advectMat.uniforms["uWeightLattice"]!.value = this.weights.lattice / sum;
-    this.advectMat.uniforms["uWeightWake"]!.value = this.weights.wake / sum;
-    this.advectMat.uniforms["uWeightNetwork"]!.value = this.weights.network / sum;
+    gl.disable(gl.BLEND);
+    this.advectProg.use();
+    this.advectProg.setTex("uPosTex", 0, this.posFBO.read.texture);
+    this.advectProg.setTex("uHomeTex", 1, this.homeTex);
+    this.advectProg.setTex("uMetaTex", 2, this.metaTex);
+    this.advectProg.setTex("uVelocityTex", 3, velocityTex);
+    this.advectProg.set2f("uVelTexelSize", velTexelSize.x, velTexelSize.y);
+    this.advectProg.set1f("uAspectRatio", this.aspectRatio);
+    this.advectProg.set1f("uDt", safeDt);
+    this.advectProg.set1f("uWeightLattice", this.weights.lattice / sum);
+    this.advectProg.set1f("uWeightWake", this.weights.wake / sum);
+    this.advectProg.set1f("uWeightNetwork", this.weights.network / sum);
 
     if (this.pendingSpawn) {
-      this.advectMat.uniforms["uSpawnActive"]!.value = 1.0;
-      (this.advectMat.uniforms["uSpawnPos"]!.value as THREE.Vector2).set(
-        this.pendingSpawn.x,
-        this.pendingSpawn.y,
-      );
-      (this.advectMat.uniforms["uSpawnVel"]!.value as THREE.Vector2).set(
-        this.pendingSpawn.vx,
-        this.pendingSpawn.vy,
-      );
-      this.advectMat.uniforms["uSpawnStartIdx"]!.value = this.spawnScanCursor;
+      this.advectProg.set1f("uSpawnActive", 1.0);
+      this.advectProg.set2f("uSpawnPos", this.pendingSpawn.x, this.pendingSpawn.y);
+      this.advectProg.set2f("uSpawnVel", this.pendingSpawn.vx, this.pendingSpawn.vy);
+      this.advectProg.set1f("uSpawnStartIdx", this.spawnScanCursor);
       this.spawnScanCursor = (this.spawnScanCursor + 17) % MAX_DISCS;
       this.pendingSpawn = null;
     } else {
-      this.advectMat.uniforms["uSpawnActive"]!.value = 0.0;
+      this.advectProg.set1f("uSpawnActive", 0.0);
     }
 
-    this.simMesh.material = this.advectMat;
-    this.renderer.setRenderTarget(this.posFBO.write);
-    this.renderer.render(this.simScene, this.simCamera);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.posFBO.write.fbo);
+    gl.viewport(0, 0, GPGPU_GRID, GPGPU_GRID);
+    this.quad.draw(this.advectProg);
     this.posFBO.swap();
 
-    this.renderMat.uniforms["uPosTex"]!.value = this.posFBO.read.texture;
-    this.renderMat.uniforms["uMetaTex"]!.value = this.metaTex;
-    this.renderMat.uniforms["uDyeTex"]!.value = dyeTex;
+    this.latestDyeTex = dyeTex;
   }
 
   public render(): void {
-    if (!this.mesh || this.count === 0) return;
-    this.renderer.setRenderTarget(null);
-    const prevAutoClear = this.renderer.autoClear;
-    this.renderer.autoClear = false;
-    this.renderer.render(this.renderScene, this.renderCamera);
-    this.renderer.autoClear = prevAutoClear;
+    if (
+      !this.vbo ||
+      !this.posFBO ||
+      !this.metaTex ||
+      !this.latestDyeTex ||
+      this.count === 0
+    ) {
+      return;
+    }
+
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    this.renderProg.use();
+    this.renderProg.setTex("uPosTex", 0, this.posFBO.read.texture);
+    this.renderProg.setTex("uMetaTex", 1, this.metaTex);
+    this.renderProg.setTex("uDyeTex", 2, this.latestDyeTex);
+    this.renderProg.set1f("uAspectRatio", this.aspectRatio);
+    this.renderProg.set1f("uLightMode", this.isLightMode ? 1.0 : 0.0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+    const posLoc = this.renderProg.attrib("position");
+    const dataUvLoc = this.renderProg.attrib("aDataUv");
+    if (posLoc >= 0) {
+      gl.enableVertexAttribArray(posLoc);
+      gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 16, 0);
+    }
+    if (dataUvLoc >= 0) {
+      gl.enableVertexAttribArray(dataUvLoc);
+      gl.vertexAttribPointer(dataUvLoc, 2, gl.FLOAT, false, 16, 8);
+    }
+
+    gl.drawArrays(gl.TRIANGLES, 0, this.count * 6);
+
+    if (posLoc >= 0) gl.disableVertexAttribArray(posLoc);
+    if (dataUvLoc >= 0) gl.disableVertexAttribArray(dataUvLoc);
+    gl.disable(gl.BLEND);
   }
 
   private disposeDynamicResources(): void {
-    if (this.mesh) {
-      this.renderScene.remove(this.mesh);
-      this.mesh = null;
-    }
-    if (this.geometry) {
-      this.geometry.dispose();
-      this.geometry = null;
+    const gl = this.gl;
+    if (this.vbo) {
+      gl.deleteBuffer(this.vbo);
+      this.vbo = null;
     }
     if (this.posFBO) {
       this.posFBO.dispose();
       this.posFBO = null;
     }
     if (this.initPosTex) {
-      this.initPosTex.dispose();
+      gl.deleteTexture(this.initPosTex);
       this.initPosTex = null;
     }
     if (this.homeTex) {
-      this.homeTex.dispose();
+      gl.deleteTexture(this.homeTex);
       this.homeTex = null;
     }
     if (this.metaTex) {
-      this.metaTex.dispose();
+      gl.deleteTexture(this.metaTex);
       this.metaTex = null;
     }
   }
 
   public dispose(): void {
     this.disposeDynamicResources();
-    this.simQuadGeo.dispose();
-    this.copyMat.dispose();
-    this.advectMat.dispose();
-    this.renderMat.dispose();
+    this.copyProg.dispose();
+    this.advectProg.dispose();
+    this.renderProg.dispose();
   }
 }

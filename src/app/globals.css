@@ -250,10 +250,69 @@
   background: rgba(0, 240, 255, 0.45);
 }
 
+/* Zero-JS GPU-composited entrance & SVG packet animations */
+@keyframes heroEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes panelFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tidepoolPacketFlight {
+  0% {
+    opacity: 0;
+    transform: translate(var(--pkt-x1), var(--pkt-y1)) scale(0.92);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(var(--pkt-x1), var(--pkt-y1)) scale(1.04);
+  }
+  84% {
+    opacity: 1;
+    transform: translate(var(--pkt-x2), var(--pkt-y2)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--pkt-x2), var(--pkt-y2)) scale(0.92);
+  }
+}
+
+.animate-hero-enter {
+  animation: heroEnter 520ms var(--ease-precision) both;
+}
+
+.animate-panel-in {
+  animation: panelFadeIn 200ms var(--ease-precision) both;
+}
+
+.tidepool-packet {
+  opacity: 0;
+  animation: tidepoolPacketFlight 1350ms ease-in-out var(--pkt-delay, 0ms) both;
+}
+
 /* Reduced motion compliance */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .tidepool-packet {
+    display: none;
   }
 
   *,

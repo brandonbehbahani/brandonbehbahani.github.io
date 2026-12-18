@@ -1,6 +1,5 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -21,7 +20,7 @@ import {
   Vault,
   Wallet,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import {
   affineReserve,
@@ -179,8 +178,6 @@ function packetColors(tone: PacketTone): {
 }
 
 export function TidepoolWalkthrough() {
-  const prefersReduced = useReducedMotion();
-
   const [sceneIndex, setSceneIndex] = useState(0);
   const [autoPlay, setAutoPlay] = useState(false);
   const [patronageRate, setPatronageRate] = useState(0.1); // 10% default
@@ -812,28 +809,22 @@ export function TidepoolWalkthrough() {
           </div>
         </div>
 
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={activeScene.id}
-            initial={prefersReduced ? false : { opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReduced ? undefined : { opacity: 0, y: -4 }}
-            transition={{ duration: 0.18 }}
-            className="mt-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-end"
-          >
-            <div className="space-y-1">
-              <h4 className="font-display text-sm font-semibold text-ink sm:text-base">
-                {activeScene.title}
-              </h4>
-              <p className="max-w-3xl text-xs leading-relaxed text-slate-muted sm:text-sm">
-                {activeScene.summary}
-              </p>
-            </div>
-            <span className="shrink-0 self-start rounded-md border border-hairline bg-surface/75 px-2.5 py-1 font-mono text-[10.5px] text-cyan-signal sm:self-end">
-              {activeScene.callout}
-            </span>
-          </motion.div>
-        </AnimatePresence>
+        <div
+          key={activeScene.id}
+          className="animate-panel-in mt-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-end"
+        >
+          <div className="space-y-1">
+            <h4 className="font-display text-sm font-semibold text-ink sm:text-base">
+              {activeScene.title}
+            </h4>
+            <p className="max-w-3xl text-xs leading-relaxed text-slate-muted sm:text-sm">
+              {activeScene.summary}
+            </p>
+          </div>
+          <span className="shrink-0 self-start rounded-md border border-hairline bg-surface/75 px-2.5 py-1 font-mono text-[10.5px] text-cyan-signal sm:self-end">
+            {activeScene.callout}
+          </span>
+        </div>
       </div>
 
       {/* Main Stage: 4-Node Animated Protocol Flow SVG + Explicit Breakdown & Controls */}
@@ -1345,51 +1336,46 @@ export function TidepoolWalkthrough() {
                 </g>
               )}
 
-              {/* ANIMATED TRAVELING VALUE & FEE PACKETS (Zero RAF loop — event-triggered only) */}
-              {!prefersReduced &&
-                packets.map((pkt) => {
-                  const style = packetColors(pkt.tone);
-                  return (
-                    <motion.g
-                      key={`${pulseNonce}-${pkt.id}`}
-                      initial={{ x: pkt.from.x, y: pkt.from.y, opacity: 0, scale: 0.9 }}
-                      animate={{
-                        x: [pkt.from.x, pkt.to.x],
-                        y: [pkt.from.y, pkt.to.y],
-                        opacity: [0, 1, 1, 0],
-                        scale: [0.92, 1.04, 1, 0.92],
-                      }}
-                      transition={{
-                        duration: 1.35,
-                        delay: pkt.delay,
-                        times: [0, 0.14, 0.84, 1],
-                        ease: "easeInOut",
-                      }}
+              {/* ANIMATED TRAVELING VALUE & FEE PACKETS (Pure CSS keyframes — zero framer-motion, zero RAF loop) */}
+              {packets.map((pkt) => {
+                const style = packetColors(pkt.tone);
+                const cssVars = {
+                  "--pkt-x1": `${pkt.from.x}px`,
+                  "--pkt-y1": `${pkt.from.y}px`,
+                  "--pkt-x2": `${pkt.to.x}px`,
+                  "--pkt-y2": `${pkt.to.y}px`,
+                  "--pkt-delay": `${Math.round(pkt.delay * 1000)}ms`,
+                } as CSSProperties;
+                return (
+                  <g
+                    key={`${pulseNonce}-${pkt.id}`}
+                    className="tidepool-packet"
+                    style={cssVars}
+                  >
+                    <rect
+                      x="-56"
+                      y="-12"
+                      width="112"
+                      height="24"
+                      rx="12"
+                      fill={style.fill}
+                      stroke={style.stroke}
+                      strokeWidth="1.6"
+                    />
+                    <text
+                      x="0"
+                      y="3.5"
+                      textAnchor="middle"
+                      fill={style.text}
+                      fontSize="9.5"
+                      fontWeight="700"
+                      fontFamily="var(--font-mono), monospace"
                     >
-                      <rect
-                        x="-56"
-                        y="-12"
-                        width="112"
-                        height="24"
-                        rx="12"
-                        fill={style.fill}
-                        stroke={style.stroke}
-                        strokeWidth="1.6"
-                      />
-                      <text
-                        x="0"
-                        y="3.5"
-                        textAnchor="middle"
-                        fill={style.text}
-                        fontSize="9.5"
-                        fontWeight="700"
-                        fontFamily="var(--font-mono), monospace"
-                      >
-                        {pkt.label}
-                      </text>
-                    </motion.g>
-                  );
-                })}
+                      {pkt.label}
+                    </text>
+                  </g>
+                );
+              })}
             </svg>
           </div>
 

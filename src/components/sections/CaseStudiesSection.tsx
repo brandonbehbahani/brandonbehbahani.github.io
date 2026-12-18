@@ -1,12 +1,11 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, GitBranch, Layers, PlayCircle, Terminal } from "lucide-react";
+import dynamic from "next/dynamic";
 import { type ComponentType, useState } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { TidepoolWalkthrough } from "@/components/walkthroughs/TidepoolWalkthrough";
 import {
   CASE_STUDIES,
   PROJECT_DOMAINS,
@@ -17,8 +16,23 @@ import { cn } from "@/lib/cn";
 
 type StudyViewMode = "walkthrough" | "architecture" | "build-log";
 
+const LazyTidepoolWalkthrough = dynamic(
+  () =>
+    import("@/components/walkthroughs/TidepoolWalkthrough").then(
+      (mod) => mod.TidepoolWalkthrough,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex min-h-[26rem] items-center justify-center rounded-xl border border-hairline bg-void/50 font-mono text-xs text-slate-muted">
+        Loading interactive protocol walkthrough…
+      </div>
+    ),
+  },
+);
+
 const WALKTHROUGH_REGISTRY: Partial<Record<string, ComponentType>> = {
-  "tidepool-hub": TidepoolWalkthrough,
+  "tidepool-hub": LazyTidepoolWalkthrough,
 };
 
 const DOMAIN_TONE: Record<ProjectDomain, BadgeTone> = {
@@ -33,7 +47,6 @@ function CaseStudyCard({ study }: { study: CaseStudy }) {
   const [view, setView] = useState<StudyViewMode>(
     WalkthroughComponent ? "walkthrough" : "architecture",
   );
-  const prefersReduced = useReducedMotion();
 
   return (
     <GlassPanel
@@ -145,113 +158,95 @@ function CaseStudyCard({ study }: { study: CaseStudy }) {
       </div>
 
       {/* Tab Body: Interactive Walkthrough, Architecture Overview, OR Iterative Build Log */}
-      <AnimatePresence mode="wait" initial={false}>
-        {view === "walkthrough" && WalkthroughComponent ? (
-          <motion.div
-            key="walkthrough"
-            initial={prefersReduced ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: 0.2 }}
-          >
-            <WalkthroughComponent />
-          </motion.div>
-        ) : view === "architecture" ? (
-          <motion.div
-            key="architecture"
-            initial={prefersReduced ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: 0.2 }}
-            className="grid gap-5 border-t border-hairline pt-6 lg:grid-cols-12"
-          >
-            <div className="space-y-4 lg:col-span-5">
-              <div>
-                <p className="mb-1.5 font-mono text-[10px] tracking-[0.16em] text-magenta-signal uppercase">
-                  01 · Problem
-                </p>
-                <p className="text-sm leading-relaxed text-slate-muted">
-                  {study.problem}
-                </p>
-              </div>
-              <div>
-                <p className="mb-1.5 font-mono text-[10px] tracking-[0.16em] text-cyan-signal uppercase">
-                  03 · Result &amp; Takeaway
-                </p>
-                <p className="text-sm leading-relaxed text-ink/90">{study.outcome}</p>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7">
-              <p className="mb-2.5 font-mono text-[10px] tracking-[0.16em] text-amber-signal uppercase">
-                02 · System Architecture
+      {view === "walkthrough" && WalkthroughComponent ? (
+        <div key="walkthrough" className="animate-panel-in">
+          <WalkthroughComponent />
+        </div>
+      ) : view === "architecture" ? (
+        <div
+          key="architecture"
+          className="animate-panel-in grid gap-5 border-t border-hairline pt-6 lg:grid-cols-12"
+        >
+          <div className="space-y-4 lg:col-span-5">
+            <div>
+              <p className="mb-1.5 font-mono text-[10px] tracking-[0.16em] text-magenta-signal uppercase">
+                01 · Problem
               </p>
-              <ul className="space-y-2.5">
-                {study.architecture.map((point, idx) => (
-                  <li
-                    key={point}
-                    className="flex items-start gap-3 rounded-lg border border-hairline bg-void/45 px-3.5 py-2.5 text-xs leading-relaxed text-ink/90 sm:text-sm"
-                  >
-                    <span className="mt-0.5 font-mono text-[10px] text-cyan-signal">
-                      0{idx + 1}
-                    </span>
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ul>
+              <p className="text-sm leading-relaxed text-slate-muted">{study.problem}</p>
             </div>
-          </motion.div>
-        ) : (
-          <motion.div
-            key="build-log"
-            initial={prefersReduced ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: 0.2 }}
-            className="space-y-3 border-t border-hairline pt-6"
-          >
-            <div className="flex items-center gap-2 font-mono text-[11px] text-slate-muted">
-              <Terminal className="h-3.5 w-3.5 text-cyan-signal" />
-              <span>
-                ENGINEERING NOTES · DESIGN CONSTRAINTS, DECISIONS &amp; VERIFICATION
-              </span>
+            <div>
+              <p className="mb-1.5 font-mono text-[10px] tracking-[0.16em] text-cyan-signal uppercase">
+                03 · Result &amp; Takeaway
+              </p>
+              <p className="text-sm leading-relaxed text-ink/90">{study.outcome}</p>
             </div>
+          </div>
 
-            <ol className="space-y-3">
-              {study.buildLog.map((step) => (
+          <div className="lg:col-span-7">
+            <p className="mb-2.5 font-mono text-[10px] tracking-[0.16em] text-amber-signal uppercase">
+              02 · System Architecture
+            </p>
+            <ul className="space-y-2.5">
+              {study.architecture.map((point, idx) => (
                 <li
-                  key={step.phase}
-                  className="rounded-lg border border-hairline bg-void/55 p-4"
+                  key={point}
+                  className="flex items-start gap-3 rounded-lg border border-hairline bg-void/45 px-3.5 py-2.5 text-xs leading-relaxed text-ink/90 sm:text-sm"
                 >
-                  <p className="mb-2 font-mono text-xs font-semibold text-cyan-signal">
-                    {step.phase}
-                  </p>
-                  <div className="grid gap-3 text-xs leading-relaxed sm:grid-cols-3">
-                    <div>
-                      <span className="block font-mono text-[10px] tracking-[0.12em] text-magenta-signal uppercase">
-                        Constraint
-                      </span>
-                      <p className="mt-1 text-slate-muted">{step.constraint}</p>
-                    </div>
-                    <div>
-                      <span className="block font-mono text-[10px] tracking-[0.12em] text-amber-signal uppercase">
-                        Decision
-                      </span>
-                      <p className="mt-1 text-ink/90">{step.decision}</p>
-                    </div>
-                    <div>
-                      <span className="block font-mono text-[10px] tracking-[0.12em] text-cyan-signal uppercase">
-                        Verification
-                      </span>
-                      <p className="mt-1 text-slate-muted">{step.verification}</p>
-                    </div>
-                  </div>
+                  <span className="mt-0.5 font-mono text-[10px] text-cyan-signal">
+                    0{idx + 1}
+                  </span>
+                  <span>{point}</span>
                 </li>
               ))}
-            </ol>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </ul>
+          </div>
+        </div>
+      ) : (
+        <div
+          key="build-log"
+          className="animate-panel-in space-y-3 border-t border-hairline pt-6"
+        >
+          <div className="flex items-center gap-2 font-mono text-[11px] text-slate-muted">
+            <Terminal className="h-3.5 w-3.5 text-cyan-signal" />
+            <span>
+              ENGINEERING NOTES · DESIGN CONSTRAINTS, DECISIONS &amp; VERIFICATION
+            </span>
+          </div>
+
+          <ol className="space-y-3">
+            {study.buildLog.map((step) => (
+              <li
+                key={step.phase}
+                className="rounded-lg border border-hairline bg-void/55 p-4"
+              >
+                <p className="mb-2 font-mono text-xs font-semibold text-cyan-signal">
+                  {step.phase}
+                </p>
+                <div className="grid gap-3 text-xs leading-relaxed sm:grid-cols-3">
+                  <div>
+                    <span className="block font-mono text-[10px] tracking-[0.12em] text-magenta-signal uppercase">
+                      Constraint
+                    </span>
+                    <p className="mt-1 text-slate-muted">{step.constraint}</p>
+                  </div>
+                  <div>
+                    <span className="block font-mono text-[10px] tracking-[0.12em] text-amber-signal uppercase">
+                      Decision
+                    </span>
+                    <p className="mt-1 text-ink/90">{step.decision}</p>
+                  </div>
+                  <div>
+                    <span className="block font-mono text-[10px] tracking-[0.12em] text-cyan-signal uppercase">
+                      Verification
+                    </span>
+                    <p className="mt-1 text-slate-muted">{step.verification}</p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       {/* Stack & External Links */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5">

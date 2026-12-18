@@ -8,6 +8,9 @@
 export const FLUID_BASE_VERT = /* glsl */ `
   precision highp float;
 
+  attribute vec2 position;
+  attribute vec2 uv;
+
   uniform vec2 uTexelSize;
 
   varying vec2 vUv;
@@ -112,11 +115,17 @@ export const FLUID_SEED_FRAG = /* glsl */ `
 
   void main() {
     vec2 seedOff = vec2(uSeed * 3.7, uSeed * 5.3);
-    vec2 warp = vec2(
+    vec2 warp1 = vec2(
       fbm(vUv * 3.1 + seedOff + vec2(1.4, 3.8)) - 0.5,
       fbm(vUv * 3.1 + seedOff + vec2(7.9, 2.2)) - 0.5
     );
-    vec2 p = vUv + warp * 0.22;
+    // Second domain-swirl octave pre-blends pockets in 1 GPU pass so mount needs minimal warm-up steps
+    vec2 q = vUv + warp1 * 0.24;
+    vec2 warp2 = vec2(
+      fbm(q * 2.4 + seedOff + vec2(4.2, 8.1)) - 0.5,
+      fbm(q * 2.4 + seedOff + vec2(9.3, 1.7)) - 0.5
+    );
+    vec2 p = q + warp2 * 0.14;
 
     // Understated, deep UV-lit planetary pigment tones
     vec3 uvTeal    = vec3(0.00, 0.72, 0.62);  // Deep bioluminescent aqua-teal

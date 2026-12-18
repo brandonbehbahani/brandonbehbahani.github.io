@@ -1,6 +1,12 @@
-import * as THREE from "three";
 import { inspectCapabilities, prefersReducedMotion } from "./capabilities";
 import { FluidSimulation } from "./FluidSimulation";
+import {
+  clamp,
+  createGLContext,
+  GLFullscreenQuad,
+  type GLContext,
+  type Vec2,
+} from "./gl";
 import { ParticleField } from "./ParticleField";
 import { QUALITY_TIER_SPHERES, SphereField } from "./SphereField";
 import {
@@ -53,12 +59,13 @@ interface EdgeJet {
 
 /**
  * Decoupled imperative WebGL rendering controller.
- * Manages Three.js WebGLRenderer, high-definition MacCormack Navier-Stokes atmospheric fluid vessel,
+ * Manages native WebGL2/1 context, high-definition MacCormack Navier-Stokes atmospheric fluid vessel,
  * GPU particle morphing, DPR clamping, visibility/offscreen pausing, and zero-allocation telemetry.
  */
 export class PortfolioEngine implements EngineController {
   private canvas: HTMLCanvasElement | null = null;
-  private renderer: THREE.WebGLRenderer | null = null;
+  private gl: GLContext | null = null;
+  private quad: GLFullscreenQuad | null = null;
   private fluid: FluidSimulation | null = null;
   private particles: ParticleField | null = null;
   private spheres: SphereField | null = null;
@@ -105,7 +112,7 @@ export class PortfolioEngine implements EngineController {
   private sampleCount = 0;
 
   // Pointer kinematics (pure hydrodynamic stirring, zero cursor dye painting)
-  private readonly pointerNdc = new THREE.Vector2(0, 0);
+  private readonly pointerNdc: Vec2 = { x: 0, y: 0 };
   private lastPointerX = 0.5;
   private lastPointerY = 0.5;
   private smoothedVx = 0;
@@ -176,44 +183,44 @@ export class PortfolioEngine implements EngineController {
     }
 
     try {
-      const renderer = new THREE.WebGLRenderer({
-        canvas: this.canvas,
-        antialias: false,
-        alpha: false,
-        depth: false,
-        stencil: false,
-        powerPreference: "high-performance",
-        preserveDrawingBuffer: false,
-      });
+      const ctx = createGLContext(this.canvas);
+      if (!ctx) {
+        this.enterFallbackMode();
+        return;
+      }
 
-      const report = inspectCapabilities(renderer);
+      const { gl, isWebGL2 } = ctx;
+      this.gl = gl;
+
+      const report = inspectCapabilities(gl, isWebGL2);
       const tier = options.forceTier ?? report.recommendedTier;
       const tierDpr = Math.min(window.devicePixelRatio || 1, QUALITY_TIER_MAX_DPR[tier]);
-      renderer.setPixelRatio(tierDpr);
-      renderer.autoClear = true;
-      this.renderer = renderer;
 
       const fluidRes = QUALITY_TIER_FLUID_RES[tier];
       const particleCount = QUALITY_TIER_PARTICLES[tier];
 
-      const width = this.canvas.clientWidth || window.innerWidth;
-      const height = this.canvas.clientHeight || window.innerHeight;
-      renderer.setSize(width, height, false);
+      const width = Math.max(1, this.canvas.clientWidth || window.innerWidth);
+      const height = Math.max(1, this.canvas.clientHeight || window.innerHeight);
+      this.resizeCanvas(width, height, tierDpr);
 
-      this.fluid = new FluidSimulation(renderer, {
+      this.quad = new GLFullscreenQuad(gl);
+
+      this.fluid = new FluidSimulation(gl, this.quad, {
         resolution: Math.max(256, fluidRes),
-        renderTargetType: report.renderTargetType,
+        formatSpec: report.formatSpec,
         linearFiltering: report.linearFiltering,
       });
       this.fluid.setViewportSize(width, height);
 
-      this.particles = new ParticleField(particleCount, tierDpr);
+      this.particles = new ParticleField(gl, particleCount, tierDpr);
       this.particles.setTopology(initialTopology);
       this.particles.setLightMode(initialTheme === "light");
       this.particles.setViewport(width, height, tierDpr);
 
       this.spheres = new SphereField(
-        renderer,
+        gl,
+        isWebGL2,
+        this.quad,
         QUALITY_TIER_SPHERES[tier],
         initialTheme === "light",
       );
@@ -235,8 +242,8 @@ export class PortfolioEngine implements EngineController {
         fluidResolution: this.fluid.resolution,
       };
 
-      // Seed sparse asymmetric pockets & pre-mix into an understated alien atmosphere
-      this.seedAtmosphere(this.atmosphereSeed);
+      // Seed pre-swirled atmospheric pockets with ultra-light warm-up (zero mount freeze)
+      this.seedAtmosphere(this.atmosphereSeed, tier);
 
       this.attachEvents();
       this.emitTelemetry();
@@ -249,6 +256,14 @@ export class PortfolioEngine implements EngineController {
     } catch {
       this.enterFallbackMode();
     }
+  }
+
+  private resizeCanvas(width: number, height: number, dpr: number): void {
+    if (!this.canvas) return;
+    const pixelW = Math.max(1, Math.floor(width * dpr));
+    const pixelH = Math.max(1, Math.floor(height * dpr));
+    if (this.canvas.width !== pixelW) this.canvas.width = pixelW;
+    if (this.canvas.height !== pixelH) this.canvas.height = pixelH;
   }
 
   public unmount(): void {
@@ -271,10 +286,11 @@ export class PortfolioEngine implements EngineController {
       this.fluid.dispose();
       this.fluid = null;
     }
-    if (this.renderer) {
-      this.renderer.dispose();
-      this.renderer = null;
+    if (this.quad) {
+      this.quad.dispose();
+      this.quad = null;
     }
+    this.gl = null;
     this.canvas = null;
   }
 
@@ -391,8 +407,8 @@ export class PortfolioEngine implements EngineController {
       return;
     }
 
-    // If transitioning out of static mode and renderer wasn't initialized, remount
-    if (!this.renderer && this.canvas) {
+    // If transitioning out of static mode and context wasn't initialized, remount
+    if (!this.gl && this.canvas) {
       this.mount({
         canvas: this.canvas,
         initialUniforms: this.uniforms,
@@ -406,11 +422,10 @@ export class PortfolioEngine implements EngineController {
     const fluidRes = QUALITY_TIER_FLUID_RES[tier];
     const nextDpr = Math.min(window.devicePixelRatio || 1, QUALITY_TIER_MAX_DPR[tier]);
 
-    if (this.renderer && this.canvas) {
+    if (this.gl && this.canvas) {
       const width = Math.max(1, this.canvas.clientWidth || window.innerWidth);
       const height = Math.max(1, this.canvas.clientHeight || window.innerHeight);
-      this.renderer.setPixelRatio(nextDpr);
-      this.renderer.setSize(width, height, false);
+      this.resizeCanvas(width, height, nextDpr);
       this.particles?.setViewport(width, height, nextDpr);
     }
 
@@ -459,9 +474,9 @@ export class PortfolioEngine implements EngineController {
     this.fluid.splatVelocity(0.82 + c1, 0.72 + s1, -142, -98, 0.026);
     this.fluid.splatVelocity(0.36 + c1, 0.56 - s1, 125, -108, 0.024);
 
-    // Lighter pre-mix step count on mobile low tier avoids mount stall while keeping lush swirls
-    const warmupSteps = tier === "low" ? 12 : tier === "medium" ? 22 : 34;
-    const warmupDt = tier === "low" ? 0.032 : 0.02;
+    // Pre-swirled seed shader needs only 3–10 light Navier-Stokes warm-up passes (5x faster mount)
+    const warmupSteps = tier === "low" ? 3 : tier === "medium" ? 6 : 10;
+    const warmupDt = tier === "low" ? 0.032 : 0.024;
     const midStep = Math.floor(warmupSteps * 0.5);
 
     for (let i = 0; i < warmupSteps; i += 1) {
@@ -560,7 +575,7 @@ export class PortfolioEngine implements EngineController {
   }
 
   private readonly handleResize = (): void => {
-    if (!this.canvas || !this.renderer) return;
+    if (!this.canvas || !this.gl) return;
     const width = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const height = Math.max(1, this.canvas.clientHeight || window.innerHeight);
     const dpr = Math.min(
@@ -568,8 +583,7 @@ export class PortfolioEngine implements EngineController {
       QUALITY_TIER_MAX_DPR[this.telemetry.qualityTier],
     );
 
-    this.renderer.setPixelRatio(dpr);
-    this.renderer.setSize(width, height, false);
+    this.resizeCanvas(width, height, dpr);
     this.fluid?.setViewportSize(width, height);
     this.particles?.setViewport(width, height, dpr);
     this.spheres?.setViewportSize(width, height);
@@ -598,10 +612,11 @@ export class PortfolioEngine implements EngineController {
 
     const width = window.innerWidth || 1;
     const height = window.innerHeight || 1;
-    const nx = THREE.MathUtils.clamp(event.clientX / width, 0, 1);
-    const ny = THREE.MathUtils.clamp(1 - event.clientY / height, 0, 1);
+    const nx = clamp(event.clientX / width, 0, 1);
+    const ny = clamp(1 - event.clientY / height, 0, 1);
 
-    this.pointerNdc.set(nx * 2 - 1, ny * 2 - 1);
+    this.pointerNdc.x = nx * 2 - 1;
+    this.pointerNdc.y = ny * 2 - 1;
 
     if (!this.hasPointer) {
       this.lastPointerX = nx;
@@ -618,8 +633,8 @@ export class PortfolioEngine implements EngineController {
 
     // Smooth hydrodynamic drag vector: cursor stirs existing fluids without painting light
     const forceScale = 480 * this.uniforms.pointerForce;
-    const rawVx = THREE.MathUtils.clamp(deltaX * forceScale, -340, 340);
-    const rawVy = THREE.MathUtils.clamp(deltaY * forceScale, -340, 340);
+    const rawVx = clamp(deltaX * forceScale, -340, 340);
+    const rawVy = clamp(deltaY * forceScale, -340, 340);
     this.smoothedVx = this.smoothedVx * 0.42 + rawVx * 0.58;
     this.smoothedVy = this.smoothedVy * 0.42 + rawVy * 0.58;
 
@@ -627,11 +642,7 @@ export class PortfolioEngine implements EngineController {
     const steps = Math.min(8, Math.max(1, Math.ceil(dist / 0.01)));
     const invSteps = 1 / steps;
     // Tight hydrodynamic stir radius carves sharp, crisp folding paint tendrils
-    const velRadius = THREE.MathUtils.clamp(
-      0.0018 + (speed / 440) * 0.0022,
-      0.0016,
-      0.004,
-    );
+    const velRadius = clamp(0.0018 + (speed / 440) * 0.0022, 0.0016, 0.004);
 
     for (let s = 1; s <= steps; s += 1) {
       const t = s * invSteps;
@@ -657,8 +668,8 @@ export class PortfolioEngine implements EngineController {
     ) {
       return;
     }
-    const nx = THREE.MathUtils.clamp(event.clientX / (window.innerWidth || 1), 0, 1);
-    const ny = THREE.MathUtils.clamp(1 - event.clientY / (window.innerHeight || 1), 0, 1);
+    const nx = clamp(event.clientX / (window.innerWidth || 1), 0, 1);
+    const ny = clamp(1 - event.clientY / (window.innerHeight || 1), 0, 1);
     const angle = this.elapsedTime * 1.4;
     const force = 175 * this.uniforms.pointerForce;
     // Pure vortex stir on click — no glowing splash
@@ -676,8 +687,8 @@ export class PortfolioEngine implements EngineController {
     if (!touch) return;
     const width = window.innerWidth || 1;
     const height = window.innerHeight || 1;
-    const nx = THREE.MathUtils.clamp(touch.clientX / width, 0, 1);
-    const ny = THREE.MathUtils.clamp(1 - touch.clientY / height, 0, 1);
+    const nx = clamp(touch.clientX / width, 0, 1);
+    const ny = clamp(1 - touch.clientY / height, 0, 1);
 
     this.activeTouchId = touch.identifier;
     this.isTouching = true;
@@ -693,7 +704,8 @@ export class PortfolioEngine implements EngineController {
     this.lastTouchTime = performance.now();
     this.lastTouchMoveTime = this.lastTouchTime;
     this.lastScrollY = window.scrollY || 0;
-    this.pointerNdc.set(nx * 2 - 1, ny * 2 - 1);
+    this.pointerNdc.x = nx * 2 - 1;
+    this.pointerNdc.y = ny * 2 - 1;
   };
 
   private readonly handleTouchMove = (event: TouchEvent): void => {
@@ -721,14 +733,15 @@ export class PortfolioEngine implements EngineController {
 
     const width = window.innerWidth || 1;
     const height = window.innerHeight || 1;
-    const nx = THREE.MathUtils.clamp(touch.clientX / width, 0, 1);
-    const ny = THREE.MathUtils.clamp(1 - touch.clientY / height, 0, 1);
+    const nx = clamp(touch.clientX / width, 0, 1);
+    const ny = clamp(1 - touch.clientY / height, 0, 1);
 
     const now = performance.now();
     this.lastTouchTime = now;
     this.lastTouchMoveTime = now;
     this.lastScrollY = window.scrollY || 0;
-    this.pointerNdc.set(nx * 2 - 1, ny * 2 - 1);
+    this.pointerNdc.x = nx * 2 - 1;
+    this.pointerNdc.y = ny * 2 - 1;
 
     // Pure-JS queue only — never invoke synchronous WebGL splats inside high-rate touchmove events
     if (!this.hasPendingTouch) {
@@ -810,19 +823,15 @@ export class PortfolioEngine implements EngineController {
       // Calm, viscous thumb smear capped to at most 2 splats per paced frame
       const forceScale = 230 * this.uniforms.pointerForce * velGridScale;
       const maxSpeed = 145 * velGridScale + 35;
-      const rawVx = THREE.MathUtils.clamp(deltaX * forceScale, -maxSpeed, maxSpeed);
-      const rawVy = THREE.MathUtils.clamp(deltaY * forceScale, -maxSpeed, maxSpeed);
+      const rawVx = clamp(deltaX * forceScale, -maxSpeed, maxSpeed);
+      const rawVy = clamp(deltaY * forceScale, -maxSpeed, maxSpeed);
       this.smoothedVx = this.smoothedVx * 0.55 + rawVx * 0.45;
       this.smoothedVy = this.smoothedVy * 0.55 + rawVy * 0.45;
 
       const speed = Math.hypot(this.smoothedVx, this.smoothedVy);
       const steps = dist > 0.065 ? 2 : 1;
       const invSteps = 1 / steps;
-      const velRadius = THREE.MathUtils.clamp(
-        0.0038 + (speed / 220) * 0.0034,
-        0.0038,
-        0.0072,
-      );
+      const velRadius = clamp(0.0038 + (speed / 220) * 0.0034, 0.0038, 0.0072);
       const curlBias =
         Math.sin(this.elapsedTime * 3.2 + this.pendingTouchEndY * 6.0) * speed * 0.08;
 
@@ -852,7 +861,7 @@ export class PortfolioEngine implements EngineController {
     const height = window.innerHeight || 1;
     const normDeltaY = deltaScrollY / height;
     const maxCoast = 110 * velGridScale + 25;
-    const wakeVy = THREE.MathUtils.clamp(
+    const wakeVy = clamp(
       normDeltaY * 185 * this.uniforms.pointerForce * velGridScale,
       -maxCoast,
       maxCoast,
@@ -860,11 +869,11 @@ export class PortfolioEngine implements EngineController {
     const lateralCurl =
       this.smoothedVx * 0.22 + Math.sin(this.elapsedTime * 2.8) * Math.abs(wakeVy) * 0.08;
 
-    const nextY = THREE.MathUtils.clamp(this.coastWakeY + normDeltaY * 0.45, 0.14, 0.86);
+    const nextY = clamp(this.coastWakeY + normDeltaY * 0.45, 0.14, 0.86);
     const midY = (this.coastWakeY + nextY) * 0.5;
     this.coastWakeY = nextY;
 
-    const velRadius = THREE.MathUtils.clamp(
+    const velRadius = clamp(
       0.0042 + Math.min(Math.abs(normDeltaY) * 0.03, 0.0032),
       0.0042,
       0.0074,
@@ -1035,11 +1044,11 @@ export class PortfolioEngine implements EngineController {
         const jx =
           this.activeJet.edge <= 1
             ? this.activeJet.x
-            : THREE.MathUtils.clamp(this.activeJet.x + wander, 0.06, 0.94);
+            : clamp(this.activeJet.x + wander, 0.06, 0.94);
         const jy =
           this.activeJet.edge >= 2
             ? this.activeJet.y
-            : THREE.MathUtils.clamp(this.activeJet.y + wander, 0.06, 0.94);
+            : clamp(this.activeJet.y + wander, 0.06, 0.94);
 
         const dynamicVelR = this.activeJet.velRadius * (0.72 + 0.48 * flow);
         const dynamicDyeR = this.activeJet.dyeRadius * (0.68 + 0.54 * flow);
@@ -1070,14 +1079,8 @@ export class PortfolioEngine implements EngineController {
 
           const velTexel = this.fluid.velocityTexelSize;
           const spawnSpread = (Math.random() - 0.5) * 0.024;
-          const sx =
-            this.activeJet.edge <= 1
-              ? jx
-              : THREE.MathUtils.clamp(jx + spawnSpread, 0.04, 0.96);
-          const sy =
-            this.activeJet.edge >= 2
-              ? jy
-              : THREE.MathUtils.clamp(jy + spawnSpread, 0.04, 0.96);
+          const sx = this.activeJet.edge <= 1 ? jx : clamp(jx + spawnSpread, 0.04, 0.96);
+          const sy = this.activeJet.edge >= 2 ? jy : clamp(jy + spawnSpread, 0.04, 0.96);
 
           const jetUvSpeed = Math.min(0.42, stepSpeed * velTexel.x * 0.95);
           this.spheres.queueSpawn(
@@ -1222,7 +1225,7 @@ export class PortfolioEngine implements EngineController {
   }
 
   private renderSingleFrame(dt: number, advanceFluid: boolean): void {
-    if (!this.renderer || !this.fluid || !this.particles) return;
+    if (!this.gl || !this.fluid || !this.particles) return;
 
     if (advanceFluid) {
       this.fluid.step(dt, this.uniforms);
@@ -1242,7 +1245,7 @@ export class PortfolioEngine implements EngineController {
       this.fluid.dyeTexture,
       this.fluid.curlTexture,
     );
-    this.particles.render(this.renderer);
+    this.particles.render();
 
     if (this.spheres) {
       this.spheres.update(

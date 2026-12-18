@@ -8,11 +8,14 @@
 export const PARTICLE_VERT = /* glsl */ `
   precision highp float;
 
+  attribute vec3 position;
   attribute vec3 aWakePos;
   attribute vec3 aNetworkPos;
   attribute vec3 aRandom;
   attribute float aSeed;
 
+  uniform mat4 projectionMatrix;
+  uniform mat4 modelViewMatrix;
   uniform float uTime;
   uniform float uDpr;
   uniform float uCurlStrength;

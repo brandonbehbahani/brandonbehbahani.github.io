@@ -8,6 +8,8 @@
 
 export const SPHERE_QUAD_VERT = /* glsl */ `
   precision highp float;
+  attribute vec2 position;
+  attribute vec2 uv;
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -192,6 +194,7 @@ export const SPHERE_ADVECT_FRAG = /* glsl */ `
 export const SPHERE_VERT = /* glsl */ `
   precision highp float;
 
+  attribute vec2 position;
   attribute vec2 aDataUv;
 
   uniform sampler2D uPosTex;

@@ -1,6 +1,3 @@
-"use client";
-
-import { motion, useReducedMotion } from "framer-motion";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { EngineDock } from "@/components/engine/Phase2Controls";
 import { PROFILE } from "@/data/profile";
@@ -13,26 +10,13 @@ const PILLAR_PREVIEW = [
 ] as const;
 
 export function HeroSection() {
-  const prefersReduced = useReducedMotion();
-
-  const reveal = prefersReduced
-    ? { initial: false, animate: { opacity: 1, y: 0 } }
-    : {
-        initial: { opacity: 0, y: 18 },
-        animate: { opacity: 1, y: 0 },
-      };
-
   return (
     <section
       id="hero"
       className="hero-readability-scrim relative flex min-h-[calc(100dvh-4rem)] flex-col justify-between"
     >
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-end px-6 pt-12 pb-10 sm:px-10 sm:pt-16 sm:pb-12">
-        <motion.div
-          {...reveal}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="max-w-2xl space-y-6"
-        >
+        <div className="animate-hero-enter max-w-2xl space-y-6">
           <div className="inline-flex items-center gap-3">
             <span aria-hidden="true" className="h-px w-8 bg-cyan-signal/80" />
             <p className="font-mono text-[11px] tracking-[0.2em] text-cyan-signal uppercase">
@@ -86,7 +70,7 @@ export function HeroSection() {
               </div>
             ))}
           </dl>
-        </motion.div>
+        </div>
       </div>
 
       {/* Bottom Interactive Engine Control Dock */}
