@@ -10,6 +10,7 @@
   --accent-cyan: #00f0ff;
   --accent-magenta: #ff2a85;
   --accent-amber: #ffb84d;
+  --accent-emerald: #34d399;
 
   /* Ink & Hierarchy */
   --text-primary: #f4f6fb;
@@ -40,6 +41,7 @@
   --accent-cyan: #0f7680;
   --accent-magenta: #be3b60;
   --accent-amber: #b86814;
+  --accent-emerald: #0d7a5f;
 
   --text-primary: #14161b;
   --text-muted: #524e48;
@@ -64,6 +66,7 @@
   --color-cyan-signal: var(--accent-cyan);
   --color-magenta-signal: var(--accent-magenta);
   --color-amber-signal: var(--accent-amber);
+  --color-emerald-signal: var(--accent-emerald);
 
   --color-ink: var(--text-primary);
   --color-slate-muted: var(--text-muted);

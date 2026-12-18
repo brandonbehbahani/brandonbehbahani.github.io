@@ -1,11 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowUpRight, GitBranch, Layers, Terminal } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpRight, GitBranch, Layers, PlayCircle, Terminal } from "lucide-react";
+import { type ComponentType, useState } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { TidepoolWalkthrough } from "@/components/walkthroughs/TidepoolWalkthrough";
 import {
   CASE_STUDIES,
   PROJECT_DOMAINS,
@@ -14,7 +15,11 @@ import {
 } from "@/data/projects";
 import { cn } from "@/lib/cn";
 
-type StudyViewMode = "architecture" | "build-log";
+type StudyViewMode = "walkthrough" | "architecture" | "build-log";
+
+const WALKTHROUGH_REGISTRY: Partial<Record<string, ComponentType>> = {
+  "tidepool-hub": TidepoolWalkthrough,
+};
 
 const DOMAIN_TONE: Record<ProjectDomain, BadgeTone> = {
   "Cloud & IT": "amber",
@@ -24,7 +29,10 @@ const DOMAIN_TONE: Record<ProjectDomain, BadgeTone> = {
 };
 
 function CaseStudyCard({ study }: { study: CaseStudy }) {
-  const [view, setView] = useState<StudyViewMode>("architecture");
+  const WalkthroughComponent = WALKTHROUGH_REGISTRY[study.slug];
+  const [view, setView] = useState<StudyViewMode>(
+    WalkthroughComponent ? "walkthrough" : "architecture",
+  );
   const prefersReduced = useReducedMotion();
 
   return (
@@ -46,12 +54,29 @@ function CaseStudyCard({ study }: { study: CaseStudy }) {
             )}
           </div>
 
-          {/* Interactive Architecture vs Iterative Build Log Toggle */}
+          {/* Interactive Walkthrough / Architecture / Build Log Toggle */}
           <div
-            className="inline-flex rounded-lg border border-hairline bg-void/65 p-0.5 font-mono text-[11px]"
+            className="inline-flex flex-wrap rounded-lg border border-hairline bg-void/65 p-0.5 font-mono text-[11px]"
             role="tablist"
             aria-label={`${study.title} view mode`}
           >
+            {WalkthroughComponent && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "walkthrough"}
+                onClick={() => setView("walkthrough")}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors",
+                  view === "walkthrough"
+                    ? "bg-ink font-semibold text-void"
+                    : "text-cyan-signal hover:text-ink",
+                )}
+              >
+                <PlayCircle className="h-3 w-3" />
+                <span>Interactive</span>
+              </button>
+            )}
             <button
               type="button"
               role="tab"
@@ -119,9 +144,19 @@ function CaseStudyCard({ study }: { study: CaseStudy }) {
         </dl>
       </div>
 
-      {/* Tab Body: Architecture Overview OR Interactive Iterative Build Log */}
+      {/* Tab Body: Interactive Walkthrough, Architecture Overview, OR Iterative Build Log */}
       <AnimatePresence mode="wait" initial={false}>
-        {view === "architecture" ? (
+        {view === "walkthrough" && WalkthroughComponent ? (
+          <motion.div
+            key="walkthrough"
+            initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+          >
+            <WalkthroughComponent />
+          </motion.div>
+        ) : view === "architecture" ? (
           <motion.div
             key="architecture"
             initial={prefersReduced ? false : { opacity: 0, y: 8 }}
@@ -278,7 +313,7 @@ export function CaseStudiesSection() {
             index="03"
             eyebrow="Selected Projects"
             title="Real builds, documented transparently."
-            description="Filter by domain or switch any project to its Build Log to inspect the architecture, technical constraints, and verification work behind each repository and capstone."
+            description="Explore interactive protocol walkthroughs, filter by domain, or switch any project to its Architecture and Build Log views to inspect real engineering decisions."
           />
 
           {/* Domain Filter Bar */}

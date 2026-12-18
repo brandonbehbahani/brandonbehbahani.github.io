@@ -121,6 +121,13 @@ export class PortfolioEngine implements EngineController {
   private lastTouchMoveTime = 0;
   private lastScrollY = 0;
   private coastWakeY = 0.5;
+  // Queued touch/scroll deltas applied once per paced RAF frame (zero WebGL calls inside touch/scroll listeners)
+  private hasPendingTouch = false;
+  private pendingTouchStartX = 0.5;
+  private pendingTouchStartY = 0.5;
+  private pendingTouchEndX = 0.5;
+  private pendingTouchEndY = 0.5;
+  private pendingScrollDeltaY = 0;
 
   private convectionStep = 0;
 
@@ -247,6 +254,8 @@ export class PortfolioEngine implements EngineController {
   public unmount(): void {
     this.mounted = false;
     this.activeJet = null;
+    this.hasPendingTouch = false;
+    this.pendingScrollDeltaY = 0;
     this.stopLoop();
     this.detachEvents();
 
@@ -675,6 +684,12 @@ export class PortfolioEngine implements EngineController {
     this.lastTouchX = nx;
     this.lastTouchY = ny;
     this.coastWakeY = ny;
+    this.hasPendingTouch = false;
+    this.pendingTouchStartX = nx;
+    this.pendingTouchStartY = ny;
+    this.pendingTouchEndX = nx;
+    this.pendingTouchEndY = ny;
+    this.pendingScrollDeltaY = 0;
     this.lastTouchTime = performance.now();
     this.lastTouchMoveTime = this.lastTouchTime;
     this.lastScrollY = window.scrollY || 0;
@@ -709,45 +724,20 @@ export class PortfolioEngine implements EngineController {
     const nx = THREE.MathUtils.clamp(touch.clientX / width, 0, 1);
     const ny = THREE.MathUtils.clamp(1 - touch.clientY / height, 0, 1);
 
-    const deltaX = nx - this.lastTouchX;
-    const deltaY = ny - this.lastTouchY;
-    const dist = Math.hypot(deltaX, deltaY);
-
     const now = performance.now();
     this.lastTouchTime = now;
     this.lastTouchMoveTime = now;
     this.lastScrollY = window.scrollY || 0;
     this.pointerNdc.set(nx * 2 - 1, ny * 2 - 1);
 
-    if (dist < 0.0008) return;
-
-    // Pronounced thumb-drag velocity smear across the fixed fluid background while scrolling
-    const forceScale = 940 * this.uniforms.pointerForce;
-    const rawVx = THREE.MathUtils.clamp(deltaX * forceScale, -580, 580);
-    const rawVy = THREE.MathUtils.clamp(deltaY * forceScale, -580, 580);
-    this.smoothedVx = this.smoothedVx * 0.34 + rawVx * 0.66;
-    this.smoothedVy = this.smoothedVy * 0.34 + rawVy * 0.66;
-
-    const speed = Math.hypot(this.smoothedVx, this.smoothedVy);
-    const steps = Math.min(10, Math.max(1, Math.ceil(dist / 0.009)));
-    const invSteps = 1 / steps;
-    const velRadius = THREE.MathUtils.clamp(
-      0.0046 + (speed / 460) * 0.0068,
-      0.0046,
-      0.0115,
-    );
-
-    // Subtle organic lateral swirl component makes vertical thumb swipes visibly curl the liquid
-    const curlBias = Math.sin(this.elapsedTime * 4.5 + ny * 8.0) * speed * 0.14;
-
-    for (let s = 1; s <= steps; s += 1) {
-      const t = s * invSteps;
-      const ix = this.lastTouchX + deltaX * t;
-      const iy = this.lastTouchY + deltaY * t;
-      const stepVx = (this.smoothedVx + curlBias) * (0.68 + 0.32 * invSteps);
-      const stepVy = this.smoothedVy * (0.68 + 0.32 * invSteps);
-      this.fluid.splatVelocity(ix, iy, stepVx, stepVy, velRadius);
+    // Pure-JS queue only — never invoke synchronous WebGL splats inside high-rate touchmove events
+    if (!this.hasPendingTouch) {
+      this.pendingTouchStartX = this.lastTouchX;
+      this.pendingTouchStartY = this.lastTouchY;
     }
+    this.pendingTouchEndX = nx;
+    this.pendingTouchEndY = ny;
+    this.hasPendingTouch = true;
 
     this.lastTouchX = nx;
     this.lastTouchY = ny;
@@ -782,51 +772,106 @@ export class PortfolioEngine implements EngineController {
       this.telemetry.paused ||
       this.telemetry.reducedMotion ||
       this.telemetry.qualityTier === "static" ||
-      Math.abs(deltaScrollY) < 0.5
+      Math.abs(deltaScrollY) < 1
     ) {
       return;
     }
 
     const now = performance.now();
-    // Apply scroll-velocity fluid smear during post-touch inertial coasting,
-    // or if the mobile browser temporarily throttles touchmove during active scrolling
-    const isPostTouchCoast = !this.isTouching && now - this.lastTouchTime < 1800;
-    const isThrottledTouchDrag = this.isTouching && now - this.lastTouchMoveTime > 45;
+    // Queue scroll delta for post-touch inertial coasting or throttled touch drag;
+    // flushed at most once per paced animation frame so scrolling never stalls the GPU
+    const isPostTouchCoast = !this.isTouching && now - this.lastTouchTime < 950;
+    const isThrottledTouchDrag = this.isTouching && now - this.lastTouchMoveTime > 50;
     if (!isPostTouchCoast && !isThrottledTouchDrag) return;
+
+    this.pendingScrollDeltaY += deltaScrollY;
+  };
+
+  private flushMobileTouchImpulses(): void {
+    if (!this.fluid) {
+      this.hasPendingTouch = false;
+      this.pendingScrollDeltaY = 0;
+      return;
+    }
+
+    // Normalize velocity against active FBO resolution (192 high, 128 med, 96 low)
+    // so coarser mobile grids never move fluid faster than desktop
+    const velGridScale = Math.min(1, 1 / (this.fluid.velocityTexelSize.x * 192));
+
+    if (this.hasPendingTouch) {
+      this.hasPendingTouch = false;
+      this.pendingScrollDeltaY = 0;
+
+      const deltaX = this.pendingTouchEndX - this.pendingTouchStartX;
+      const deltaY = this.pendingTouchEndY - this.pendingTouchStartY;
+      const dist = Math.hypot(deltaX, deltaY);
+      if (dist < 0.002) return;
+
+      // Calm, viscous thumb smear capped to at most 2 splats per paced frame
+      const forceScale = 230 * this.uniforms.pointerForce * velGridScale;
+      const maxSpeed = 145 * velGridScale + 35;
+      const rawVx = THREE.MathUtils.clamp(deltaX * forceScale, -maxSpeed, maxSpeed);
+      const rawVy = THREE.MathUtils.clamp(deltaY * forceScale, -maxSpeed, maxSpeed);
+      this.smoothedVx = this.smoothedVx * 0.55 + rawVx * 0.45;
+      this.smoothedVy = this.smoothedVy * 0.55 + rawVy * 0.45;
+
+      const speed = Math.hypot(this.smoothedVx, this.smoothedVy);
+      const steps = dist > 0.065 ? 2 : 1;
+      const invSteps = 1 / steps;
+      const velRadius = THREE.MathUtils.clamp(
+        0.0038 + (speed / 220) * 0.0034,
+        0.0038,
+        0.0072,
+      );
+      const curlBias =
+        Math.sin(this.elapsedTime * 3.2 + this.pendingTouchEndY * 6.0) * speed * 0.08;
+
+      for (let s = 1; s <= steps; s += 1) {
+        const t = s * invSteps;
+        const ix = this.pendingTouchStartX + deltaX * t;
+        const iy = this.pendingTouchStartY + deltaY * t;
+        this.fluid.splatVelocity(
+          ix,
+          iy,
+          (this.smoothedVx + curlBias) * (0.72 + 0.28 * invSteps),
+          this.smoothedVy * (0.72 + 0.28 * invSteps),
+          velRadius,
+        );
+      }
+      return;
+    }
+
+    if (Math.abs(this.pendingScrollDeltaY) < 1.5) {
+      this.pendingScrollDeltaY = 0;
+      return;
+    }
+
+    const deltaScrollY = this.pendingScrollDeltaY;
+    this.pendingScrollDeltaY = 0;
 
     const height = window.innerHeight || 1;
     const normDeltaY = deltaScrollY / height;
-    // Pronounced vertical smear during flick-scroll momentum coasting
+    const maxCoast = 110 * velGridScale + 25;
     const wakeVy = THREE.MathUtils.clamp(
-      normDeltaY * 820 * this.uniforms.pointerForce,
-      -520,
-      520,
+      normDeltaY * 185 * this.uniforms.pointerForce * velGridScale,
+      -maxCoast,
+      maxCoast,
     );
     const lateralCurl =
-      this.smoothedVx * 0.35 + Math.sin(this.elapsedTime * 3.8) * Math.abs(wakeVy) * 0.12;
+      this.smoothedVx * 0.22 + Math.sin(this.elapsedTime * 2.8) * Math.abs(wakeVy) * 0.08;
 
-    const prevY = this.coastWakeY;
-    const nextY = THREE.MathUtils.clamp(prevY + normDeltaY * 0.62, 0.12, 0.88);
-    const y1 = prevY + (nextY - prevY) * 0.33;
-    const y2 = prevY + (nextY - prevY) * 0.67;
+    const nextY = THREE.MathUtils.clamp(this.coastWakeY + normDeltaY * 0.45, 0.14, 0.86);
+    const midY = (this.coastWakeY + nextY) * 0.5;
     this.coastWakeY = nextY;
 
     const velRadius = THREE.MathUtils.clamp(
-      0.0052 + Math.min(Math.abs(normDeltaY) * 0.06, 0.0068),
-      0.0052,
-      0.012,
+      0.0042 + Math.min(Math.abs(normDeltaY) * 0.03, 0.0032),
+      0.0042,
+      0.0074,
     );
 
-    this.fluid.splatVelocity(
-      this.lastTouchX,
-      prevY,
-      lateralCurl,
-      wakeVy * 0.72,
-      velRadius,
-    );
-    this.fluid.splatVelocity(this.lastTouchX, y1, lateralCurl, wakeVy * 0.92, velRadius);
-    this.fluid.splatVelocity(this.lastTouchX, y2, lateralCurl, wakeVy, velRadius);
-  };
+    this.fluid.splatVelocity(this.lastTouchX, midY, lateralCurl, wakeVy, velRadius);
+  }
 
   private readonly handleVisibilityChange = (): void => {
     this.tabHidden = document.hidden;
@@ -926,6 +971,9 @@ export class PortfolioEngine implements EngineController {
     // Smoothly damp pointer velocity EMA when idle
     this.smoothedVx *= Math.exp(-dt * 7.5);
     this.smoothedVy *= Math.exp(-dt * 7.5);
+
+    // Flush queued mobile touch/scroll impulses once per paced frame (prevents touch GPU stalls)
+    this.flushMobileTouchImpulses();
 
     // Ultra-gentle pure-velocity planetary drift
     if (now - this.lastAmbientPulse > 3400 && this.fluid) {
