@@ -86,6 +86,8 @@
     color: var(--text-primary);
     color-scheme: dark;
     scroll-behavior: smooth;
+    scroll-snap-type: y proximity;
+    scroll-padding-top: 4rem;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -345,6 +347,28 @@
   }
 }
 
+@keyframes slideInFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 @keyframes tidepoolPacketFlight {
   0% {
     opacity: 0;
@@ -370,6 +394,95 @@
 
 .animate-panel-in {
   animation: panelFadeIn 200ms var(--ease-precision) both;
+}
+
+.animate-slide-next {
+  animation: slideInFromRight 280ms var(--ease-precision) both;
+}
+
+.animate-slide-prev {
+  animation: slideInFromLeft 280ms var(--ease-precision) both;
+}
+
+/* Slideshow timer progress & bespoke lightweight SVG software animations */
+@keyframes slideshowProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes svgDashFlow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes svgRadarPulse {
+  0% {
+    transform: scale(0.45);
+    opacity: 0.78;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes svgSoftBeat {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes svgTilePaint {
+  0%,
+  18% {
+    opacity: 0.14;
+  }
+  32%,
+  78% {
+    opacity: 0.88;
+  }
+  92%,
+  100% {
+    opacity: 0.14;
+  }
+}
+
+.slideshow-bar-fill {
+  transform-origin: left center;
+  animation: slideshowProgress 7500ms linear forwards;
+}
+
+.svg-dash-flow {
+  stroke-dasharray: 5 9;
+  animation: svgDashFlow 1.8s linear infinite;
+}
+
+.svg-dash-flow-slow {
+  stroke-dasharray: 4 10;
+  animation: svgDashFlow 2.6s linear infinite;
+}
+
+.svg-radar-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: svgRadarPulse 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.svg-soft-beat {
+  animation: svgSoftBeat 2.4s ease-in-out infinite;
+}
+
+.svg-tile-paint {
+  animation: svgTilePaint 4.4s ease-in-out infinite;
 }
 
 .tidepool-packet {
