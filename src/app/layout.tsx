@@ -83,6 +83,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="light"
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${syne.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >

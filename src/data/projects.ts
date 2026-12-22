@@ -49,7 +49,7 @@ export const PROJECT_DOMAINS: readonly ("All" | ProjectDomain)[] = [
  * Grounded directly in Brandon Behbahani's GitHub repositories, active builds,
  * and Miami Dade College AWS Cloud Infrastructure capstone.
  */
-export const CASE_STUDIES: readonly CaseStudy[] = [
+const CASE_STUDY_DATA = [
   {
     slug: "cafe-shop-aws-infrastructure",
     title: "Café Shop — Multi-AZ AWS Infrastructure & SOPs",
@@ -381,4 +381,9 @@ export const CASE_STUDIES: readonly CaseStudy[] = [
       repo: "https://github.com/brandonbehbahani/BreadCrumbMiami",
     },
   },
-];
+] as const satisfies readonly CaseStudy[];
+
+/** Literal union of case-study slugs, used to keep other registries exhaustive. */
+export type CaseStudySlug = (typeof CASE_STUDY_DATA)[number]["slug"];
+
+export const CASE_STUDIES: readonly CaseStudy[] = CASE_STUDY_DATA;
