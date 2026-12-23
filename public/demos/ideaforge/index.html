@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IdeaForge Studio — Multi-Agent Evolutionary Idea Harness</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-2: #181f2e;
+      --surface-3: #20293d;
+      --border: #263147;
+      --text: #edf2f7;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #f59e0b;
+      --accent-glow: rgba(245, 158, 11, 0.16);
+      --cyan: #38bdf8;
+      --emerald: #10b981;
+      --violet: #a78bfa;
+      --rose: #f43f5e;
+      --radius: 12px;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, -apple-system, sans-serif; height: 100%; }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      overflow-y: auto;
+      max-height: 100vh;
+      position: sticky;
+      top: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #0b0e14;
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.25);
+    }
+
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; font-size: 11px; color: var(--text-muted); }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .domain-pills {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .style-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .effort-pills {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+
+    .effort-meta {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+    }
+
+    .pill-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 8px 6px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn:hover { border-color: var(--accent); color: var(--text); }
+    .pill-btn.active {
+      background: var(--accent-glow);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    textarea, input[type="text"], input[type="number"], select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    textarea:focus, input:focus, select:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 82px; line-height: 1.45; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; font-weight: 500; }
+
+    details.advanced {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    details.advanced summary {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    details.advanced[open] summary { margin-bottom: 12px; color: var(--text); }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+
+    .toggle-row input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+
+    .provider-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    .p-chip {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+
+    .p-chip.ready {
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--emerald);
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #0b0e14;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.25);
+      transition: transform 0.1s, opacity 0.15s;
+    }
+
+    .btn-primary:hover:not(:disabled) { transform: translateY(-1px); opacity: 0.95; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Saved Runs List */
+    .runs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    .run-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: left;
+    }
+
+    .run-item:hover, .run-item.active { border-color: var(--accent); background: var(--surface-3); }
+    .run-item-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .run-item-name { font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .run-item-meta { font-size: 11px; color: var(--text-dim); display: flex; gap: 6px; align-items: center; }
+
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      font-family: var(--mono);
+    }
+
+    .badge-coding { background: rgba(56, 189, 248, 0.15); color: var(--cyan); }
+    .badge-business { background: rgba(245, 158, 11, 0.15); color: var(--accent); }
+    .badge-engineering { background: rgba(167, 139, 250, 0.15); color: var(--violet); }
+    .badge-general { background: rgba(16, 185, 129, 0.15); color: var(--emerald); }
+    .badge-score { background: rgba(16, 185, 129, 0.15); color: var(--emerald); }
+    .badge-bp { background: rgba(245, 158, 11, 0.18); color: var(--accent); }
+
+    /* Main Stage */
+    .main {
+      padding: 24px 32px 60px;
+      overflow-y: auto;
+      max-width: 1260px;
+      width: 100%;
+    }
+
+    .empty-state {
+      border: 1px dashed var(--border);
+      border-radius: 16px;
+      padding: 64px 32px;
+      text-align: center;
+      margin-top: 32px;
+      background: radial-gradient(circle at top, rgba(245, 158, 11, 0.06), transparent 60%);
+    }
+
+    .empty-state h2 { margin: 0 0 8px; font-size: 22px; }
+    .empty-state p { color: var(--text-muted); max-width: 520px; margin: 0 auto 20px; line-height: 1.5; font-size: 14px; }
+
+    /* Live Progress Banner */
+    .progress-banner {
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.08);
+    }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .step {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step.active { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+    .step.done { border-color: rgba(16, 185, 129, 0.45); color: var(--emerald); }
+
+    .live-detail { font-size: 13px; color: var(--text); font-family: var(--mono); }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .winner-title { margin: 4px 0 6px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+    .winner-meta { font-size: 12px; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    .score-hero {
+      background: var(--surface-2);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      border-radius: 12px;
+      padding: 10px 18px;
+      text-align: center;
+      min-width: 112px;
+    }
+
+    .score-hero .num { font-size: 28px; font-weight: 800; color: var(--emerald); font-family: var(--mono); line-height: 1; }
+    .score-hero .lbl { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 4px; }
+
+    .score-bars {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin: 16px 0 18px;
+    }
+
+    .s-bar-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .s-bar-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+    .s-bar-top strong { color: var(--text); font-family: var(--mono); }
+    .s-track { height: 6px; border-radius: 99px; background: var(--bg); overflow: hidden; }
+    .s-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--cyan), var(--emerald)); }
+
+    .prose-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .prose-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .prose-box h4 {
+      margin: 0 0 8px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+    }
+
+    .prose-box p, .prose-box pre {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text);
+      white-space: pre-wrap;
+    }
+
+    .prose-box pre { font-family: var(--mono); font-size: 12px; color: #cbd5e1; }
+
+    .risk-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: var(--text); }
+    .risk-list li { margin-bottom: 4px; }
+
+    /* Claim grounding */
+    .claim-row {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    .claim-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      font-family: var(--mono);
+      text-transform: uppercase;
+    }
+
+    .tag-grounded { background: rgba(16, 185, 129, 0.16); color: var(--emerald); }
+    .tag-caveat { background: rgba(245, 158, 11, 0.16); color: var(--accent); }
+    .tag-unverified { background: rgba(244, 63, 94, 0.16); color: var(--rose); }
+
+    /* Blueprint Tabs */
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 16px; }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--surface-2); }
+    .tab-btn.active { background: var(--accent-glow); border-color: var(--accent); color: var(--accent); }
+
+    .phase-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--emerald);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .phase-card h5 { margin: 0 0 8px; font-size: 14px; color: #fff; }
+    .phase-card .success-line { margin-top: 8px; font-size: 12px; color: var(--emerald); font-weight: 600; }
+
+    .checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .checklist-item input { margin-top: 3px; accent-color: var(--emerald); }
+
+    /* Leaderboard table */
+    table.lb { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.lb th {
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    table.lb td { padding: 10px; border-bottom: 1px solid rgba(38, 49, 71, 0.55); vertical-align: top; }
+    table.lb tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .trail-item {
+      border-left: 2px solid var(--violet);
+      padding: 4px 0 12px 14px;
+      margin-left: 6px;
+      position: relative;
+      font-size: 13px;
+    }
+    .trail-item::before {
+      content: '';
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--violet);
+      position: absolute;
+      left: -6px;
+      top: 6px;
+    }
+
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { max-height: none; position: static; border-right: none; border-bottom: 1px solid var(--border); }
+      .score-bars { grid-template-columns: repeat(2, 1fr); }
+      .prose-grid { grid-template-columns: 1fr; }
+      .stepper { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+  <!-- Portfolio demo additions: icon, overlay styles, top bar and demo-shim.js -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f59e0b'/%3E%3Cpath d='M9 9v14M15 23V9h9M15 16h7' stroke='%230b0e14' stroke-width='3.5' fill='none'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./demo-overlay.css" />
+</head>
+<body>
+  <div class="demo-bar">
+    <a class="demo-back" href="/#work">← Back to portfolio</a>
+    <button type="button" class="demo-link" id="demoKeyBtn">API keys</button>
+  </div>
+  <div class="demo-notice" id="demoNotice" role="note" hidden>
+    <p>
+      <strong>No API key.</strong> Offline Demo Mode works without one: it replays a bundled sample run and makes no AI calls.
+    </p>
+    <div class="demo-notice-actions">
+      <button type="button" class="btn-secondary" id="demoNoticeRun">Run offline demo</button>
+      <button type="button" class="btn-secondary" id="demoNoticeKey">Add your API key</button>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">IF</div>
+        <div>
+          <h1>IdeaForge Studio</h1>
+          <p>Multi-Agent Evolutionary Harness</p>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Domain</div>
+        <div class="domain-pills" id="domainPills">
+          <button class="pill-btn active" data-domain="coding">Coding</button>
+          <button class="pill-btn" data-domain="business">Business</button>
+          <button class="pill-btn" data-domain="engineering">Engineering</button>
+          <button class="pill-btn" data-domain="general">General / Wildcard</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Writing Style</div>
+        <div class="style-pills" id="stylePills">
+          <button class="pill-btn" data-style="plain">Plain</button>
+          <button class="pill-btn active" data-style="balanced">Balanced</button>
+          <button class="pill-btn" data-style="technical">Technical</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">
+          <span>Effort & Call Budget</span>
+          <span id="estCallsBadge" class="badge badge-coding" style="text-transform:none;">~7–9 calls</span>
+        </div>
+        <div class="effort-pills" id="effortPills">
+          <button class="pill-btn" data-effort="quick">Quick</button>
+          <button class="pill-btn active" data-effort="standard">Standard</button>
+          <button class="pill-btn" data-effort="deep">Deep</button>
+          <button class="pill-btn" data-effort="max">Max</button>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="field">
+            <label>Judge Comparisons (1–5x)</label>
+            <input type="number" id="judgePasses" value="1" min="1" max="5" />
+          </div>
+          <div class="field">
+            <label>Max API Calls (0 = ∞)</label>
+            <input type="number" id="maxCalls" value="0" min="0" max="200" />
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="section-label">
+          <span>Goal / Problem Statement</span>
+          <button class="btn-secondary" id="fillDefaultGoal" style="padding:2px 7px;font-size:10px;">Sample</button>
+        </div>
+        <textarea id="goalInput" placeholder="Describe the problem to solve or area to generate innovative ideas in..."></textarea>
+      </div>
+
+      <div class="field">
+        <div class="section-label">Primary AI Provider</div>
+        <select id="primaryProvider"></select>
+        <div class="provider-chips" id="providerChips"></div>
+      </div>
+
+      <details class="advanced">
+        <summary>Advanced Providers, Models & Evolution</summary>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="field">
+            <label>Seed Context / Constraints (optional)</label>
+            <input type="text" id="seedInput" placeholder="e.g., Must run under 5W power or <2% CPU" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Gen Provider</label>
+              <select id="genProvider"><option value="">(Primary)</option></select>
+            </div>
+            <div class="field">
+              <label>Judge Provider</label>
+              <select id="judgeProvider"><option value="">(Primary)</option></select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Refine / Expand Provider</label>
+              <select id="refineProvider"><option value="">(Primary)</option></select>
+            </div>
+            <div class="field">
+              <label>2nd Opinion Judge</label>
+              <select id="secondOpinionProvider"><option value="">(None)</option></select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Gen Model Override</label>
+              <input type="text" id="genModel" placeholder="auto" />
+            </div>
+            <div class="field">
+              <label>Judge/Refine Model</label>
+              <input type="text" id="strongModel" placeholder="auto" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Alt Gen Providers (comma-separated or "all")</label>
+            <input type="text" id="altProviders" placeholder="e.g., openai,anthropic or all" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Batch Size</label>
+              <input type="number" id="batchSize" value="3" min="2" max="8" />
+            </div>
+            <div class="field">
+              <label>Max Iterations</label>
+              <input type="number" id="maxIters" value="2" min="1" max="8" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Elites Kept</label>
+              <input type="number" id="eliteCount" value="2" min="1" max="5" />
+            </div>
+            <div class="field">
+              <label>Score Threshold</label>
+              <input type="number" id="scoreThreshold" value="8.8" step="0.1" min="1" max="10" />
+            </div>
+          </div>
+          <div class="toggle-row">
+            <span>Claim Grounding Audit</span>
+            <input type="checkbox" id="optGrounding" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Diversity Restart (Lens D)</span>
+            <input type="checkbox" id="optDiversity" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Stage 4 Deep-Dive Blueprint</span>
+            <input type="checkbox" id="optExpansion" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Offline Demo Mode (No API call)</span>
+            <input type="checkbox" id="optDemo" />
+          </div>
+        </div>
+      </details>
+
+      <button class="btn-primary" id="startBtn">
+        <span>⚡ Forge & Expand Ideas</span>
+      </button>
+
+      <div>
+        <div class="section-label">
+          <span>Saved Runs</span>
+          <button class="btn-secondary" id="refreshRunsBtn" style="padding:2px 7px;font-size:10px;">Refresh</button>
+        </div>
+        <div class="runs-list" id="runsList">
+          <div style="font-size:12px;color:var(--text-dim);">Loading saved runs...</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main">
+      <!-- Live Progress Banner -->
+      <div class="progress-banner hidden" id="progressBanner">
+        <div class="stepper">
+          <div class="step" id="step-generating">1. Generate</div>
+          <div class="step" id="step-judging">2. Judge & Ground</div>
+          <div class="step" id="step-refining">3. Refine & Evolve</div>
+          <div class="step" id="step-expanding">4. Deep-Dive Blueprint</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div class="live-detail" id="liveDetail">Starting evolutionary harness...</div>
+          <div style="font-size:12px;color:var(--text-muted);font-family:var(--mono);" id="liveCost"></div>
+        </div>
+      </div>
+
+      <!-- Error Banner -->
+      <div class="card hidden" id="errorBanner" style="border-color:var(--rose);background:rgba(244,63,94,0.08);">
+        <strong style="color:var(--rose);">Run Error:</strong>
+        <span id="errorText" style="font-size:13px;margin-left:6px;"></span>
+      </div>
+
+      <!-- Empty State -->
+      <div class="empty-state" id="emptyState">
+        <h2>Welcome to IdeaForge Studio</h2>
+        <p>
+          Configure a goal and AI provider on the left to launch a multi-agent Generate → Judge → Refine → Deep-Dive Blueprint run, or click any saved run in your history to inspect it.
+        </p>
+        <button class="btn-secondary" id="quickDemoBtn">Run Instant Offline Demo</button>
+      </div>
+
+      <!-- Active Run / Result View -->
+      <div id="resultView" class="hidden"></div>
+    </main>
+  </div>
+
+  <script src="./demo-shim.js"></script>
+  <script>
+    const state = {
+      domain: 'coding',
+      style: 'balanced',
+      effort: 'standard',
+      effortPresets: {},
+      defaultGoals: {},
+      providers: [],
+      activeRunStem: null,
+      activeRunData: null,
+      activeBlueprintTab: 'arch',
+      activeGenTab: 0,
+      eventSource: null,
+      timerHandle: null,
+      runStartMs: 0,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatApiError(err, fallback = 'Request failed.') {
+      if (!err) return fallback;
+      if (typeof err.detail === 'string') return err.detail;
+      if (Array.isArray(err.detail)) {
+        return err.detail.map(e => `${(e.loc || []).join('.')}: ${e.msg}`).join(' | ');
+      }
+      return fallback;
+    }
+
+    async function loadProviders() {
+      const res = await fetch('/api/providers');
+      const data = await res.json();
+      state.defaultGoals = data.default_goals || {};
+      state.effortPresets = data.effort_presets || {};
+      state.providers = data.providers || [];
+      updateEstimatedCalls();
+
+      if (!$('goalInput').value.trim()) {
+        $('goalInput').value = state.defaultGoals[state.domain] || '';
+      }
+
+      const primarySel = $('primaryProvider');
+      const genSel = $('genProvider');
+      const judgeSel = $('judgeProvider');
+      const refineSel = $('refineProvider');
+      const secondSel = $('secondOpinionProvider');
+
+      primarySel.innerHTML = '';
+      [genSel, judgeSel, refineSel].forEach(s => s.innerHTML = '<option value="">(Use Primary)</option>');
+      secondSel.innerHTML = '<option value="">(None)</option>';
+
+      const chips = $('providerChips');
+      chips.innerHTML = '';
+
+      for (const p of state.providers) {
+        const label = `${p.provider} (${p.status === 'ready' ? 'ready' : p.status})`;
+        const opt = new Option(label, p.provider);
+        if (p.provider === data.primary_provider) opt.selected = true;
+        primarySel.add(opt);
+
+        [genSel, judgeSel, refineSel, secondSel].forEach(sel => {
+          sel.add(new Option(label, p.provider));
+        });
+
+        const chip = document.createElement('span');
+        chip.className = 'p-chip' + (p.status === 'ready' ? ' ready' : '');
+        chip.textContent = p.status === 'ready' ? `● ${p.provider}` : p.provider;
+        chip.title = `${p.name} — ${p.env}`;
+        chips.appendChild(chip);
+      }
+
+      if (!data.available_providers || data.available_providers.length === 0) {
+        $('optDemo').checked = true;
+      }
+    }
+
+    async function loadRuns(autoOpenFirst = false) {
+      const res = await fetch('/api/runs');
+      const data = await res.json();
+      const runs = data.runs || [];
+      const container = $('runsList');
+      container.innerHTML = '';
+
+      if (runs.length === 0) {
+        container.innerHTML = '<div style="font-size:12px;color:var(--text-dim);">No saved runs yet.</div>';
+        return;
+      }
+
+      for (const r of runs) {
+        const item = document.createElement('button');
+        item.className = 'run-item' + (state.activeRunStem === r.file_stem ? ' active' : '');
+        item.innerHTML = `
+          <div class="run-item-top">
+            <span class="run-item-name">${esc(r.winner_name)}</span>
+            <span class="badge badge-score">${Number(r.winner_score || 0).toFixed(2)}</span>
+          </div>
+          <div class="run-item-meta">
+            <span class="badge badge-${esc(r.domain)}">${esc(r.domain)}</span>
+            <span>Gen ${r.completed_iterations}</span>
+            ${r.has_expansion ? '<span class="badge badge-bp">Blueprint</span>' : ''}
+          </div>
+        `;
+        item.onclick = () => openSavedRun(r.file_stem);
+        container.appendChild(item);
+      }
+
+      if (autoOpenFirst && !state.activeRunData && runs.length > 0) {
+        openSavedRun(runs[0].file_stem);
+      }
+    }
+
+    async function openSavedRun(fileStem) {
+      $('errorBanner').classList.add('hidden');
+      const res = await fetch(`/api/runs/${encodeURIComponent(fileStem)}`);
+      if (!res.ok) return;
+      const runData = await res.json();
+      state.activeRunStem = fileStem;
+      state.activeRunData = runData;
+      state.activeGenTab = Math.max(0, (runData.iterations || []).length - 1);
+      renderRunState(runData, fileStem);
+      loadRuns(false);
+    }
+
+    function updateStepper(stage) {
+      const order = ['generating', 'judging', 'refining', 'expanding'];
+      const mapped = stage === 'grounding' ? 'judging' : stage;
+      const idx = order.indexOf(mapped);
+      order.forEach((s, i) => {
+        const el = $(`step-${s}`);
+        el.classList.remove('active', 'done');
+        if (i < idx) el.classList.add('done');
+        else if (i === idx) el.classList.add('active');
+      });
+    }
+
+    function startElapsedTimer() {
+      stopElapsedTimer();
+      state.runStartMs = Date.now();
+      state.timerHandle = setInterval(() => {
+        const secs = Math.floor((Date.now() - state.runStartMs) / 1000);
+        const costEl = $('liveCost');
+        const base = costEl.dataset.base || '';
+        costEl.textContent = base ? `${base} • ${secs}s` : `Elapsed: ${secs}s`;
+      }, 1000);
+    }
+
+    function stopElapsedTimer() {
+      if (state.timerHandle) {
+        clearInterval(state.timerHandle);
+        state.timerHandle = null;
+      }
+    }
+
+    function updateEstimatedCalls() {
+      const batch = parseInt($('batchSize').value, 10) || 3;
+      const iters = parseInt($('maxIters').value, 10) || 2;
+      const passes = parseInt($('judgePasses').value, 10) || 1;
+      const cap = parseInt($('maxCalls').value, 10) || 0;
+      const ground = $('optGrounding').checked ? 1 : 0;
+      const div = $('optDiversity').checked ? 1 : 0;
+      const expand = $('optExpansion').checked ? 1 : 0;
+      const altRaw = $('altProviders').value.trim();
+      const altExtra = altRaw ? (altRaw.toLowerCase() === 'all' ? 1 : altRaw.split(',').filter(Boolean).length) : 0;
+      const secondJudge = $('secondOpinionProvider').value ? 1 : 0;
+
+      // Gen 1: batch (+ altExtra) gen calls + (passes + secondJudge) judge calls + ground
+      const gen1Calls = batch + altExtra + passes + secondJudge + ground;
+      // Subsequent gens: 1 refine + div + (passes + secondJudge) judge + ground
+      const laterGenCalls = 1 + div + passes + secondJudge + ground;
+      const maxEst = gen1Calls + Math.max(0, iters - 1) * laterGenCalls + expand;
+      const minEst = gen1Calls + expand;
+
+      const badge = $('estCallsBadge');
+      if (!badge) return;
+      if (cap > 0) {
+        badge.textContent = `Est. ~${Math.min(minEst, cap)}–${Math.min(maxEst, cap)} (cap ${cap})`;
+      } else {
+        badge.textContent = minEst === maxEst ? `~${maxEst} calls` : `~${minEst}–${maxEst} calls`;
+      }
+    }
+
+    function applyEffortPreset(effortKey) {
+      state.effort = effortKey;
+      const p = state.effortPresets[effortKey];
+      if (p) {
+        $('batchSize').value = p.batch_size;
+        $('eliteCount').value = p.elite_count;
+        $('maxIters').value = p.max_iters;
+        $('scoreThreshold').value = p.score_threshold;
+        $('judgePasses').value = p.judge_passes;
+        $('optGrounding').checked = !!p.enable_claim_grounding;
+        $('optDiversity').checked = !!p.enable_diversity_restart;
+        $('optExpansion').checked = !!p.enable_expansion;
+      }
+      updateEstimatedCalls();
+    }
+
+    async function startRun(forceDemo = false) {
+      $('errorBanner').classList.add('hidden');
+      $('emptyState').classList.add('hidden');
+      $('progressBanner').classList.remove('hidden');
+      $('startBtn').disabled = true;
+      updateStepper('generating');
+      $('liveDetail').textContent = 'Initializing IdeaForge evolutionary run...';
+      $('liveCost').dataset.base = '';
+      $('liveCost').textContent = 'Elapsed: 0s';
+      startElapsedTimer();
+
+      const altRaw = $('altProviders').value.trim();
+      const altList = altRaw ? altRaw.split(',').map(x => x.trim()).filter(Boolean) : [];
+      const strongModel = $('strongModel').value.trim() || null;
+
+      const payload = {
+        domain: state.domain,
+        style: state.style,
+        effort: state.effort,
+        goal: $('goalInput').value.trim(),
+        seed_context: $('seedInput').value.trim() || null,
+        primary_provider: $('primaryProvider').value || null,
+        gen_provider: $('genProvider').value || null,
+        judge_provider: $('judgeProvider').value || null,
+        refine_provider: $('refineProvider').value || null,
+        gen_model: $('genModel').value.trim() || null,
+        judge_model: strongModel,
+        refine_model: strongModel,
+        alt_providers: altList,
+        second_opinion_provider: $('secondOpinionProvider').value || null,
+        batch_size: parseInt($('batchSize').value, 10) || 3,
+        elite_count: parseInt($('eliteCount').value, 10) || 2,
+        max_iters: parseInt($('maxIters').value, 10) || 2,
+        judge_passes: parseInt($('judgePasses').value, 10) || 1,
+        max_calls: parseInt($('maxCalls').value, 10) || null,
+        score_threshold: parseFloat($('scoreThreshold').value) || 8.8,
+        enable_claim_grounding: $('optGrounding').checked,
+        enable_diversity_restart: $('optDiversity').checked,
+        enable_expansion: $('optExpansion').checked,
+        demo_mode: forceDemo || $('optDemo').checked,
+      };
+
+      try {
+        const res = await fetch('/api/runs/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => null);
+          throw new Error(formatApiError(err, `Failed to start run (HTTP ${res.status}).`));
+        }
+        const { job_id } = await res.json();
+
+        if (state.eventSource) state.eventSource.close();
+        const es = new EventSource(`/api/jobs/${job_id}/stream`);
+        state.eventSource = es;
+
+        es.onmessage = (ev) => {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'stage_changed') {
+            updateStepper(msg.stage);
+            $('liveDetail').textContent = `[Gen ${msg.iteration}] ${msg.detail}`;
+          } else if (msg.type === 'generation_completed') {
+            const c = msg.cost_summary || {};
+            $('liveDetail').textContent = `Generation ${msg.iteration} complete — Top Score: ${msg.top_score.toFixed(2)} / 10`;
+            const baseCost = `${c.total_calls || 0} calls • $${Number(c.estimated_cost_usd || 0).toFixed(4)}`;
+            $('liveCost').dataset.base = baseCost;
+            if (msg.state) {
+              state.activeRunStem = msg.run_id || msg.state.run_id;
+              state.activeRunData = msg.state;
+              state.activeGenTab = Math.max(0, (msg.state.iterations || []).length - 1);
+              renderRunState(msg.state, state.activeRunStem);
+            }
+          } else if (msg.type === 'expansion_completed') {
+            updateStepper('expanding');
+            $('step-expanding').classList.remove('active');
+            $('step-expanding').classList.add('done');
+            $('liveDetail').textContent = `Deep-dive execution blueprint ready for "${msg.winner_name}"`;
+          } else if (msg.type === 'run_completed') {
+            state.activeRunStem = msg.run_id;
+            state.activeRunData = msg.state;
+            state.activeGenTab = Math.max(0, (msg.state.iterations || []).length - 1);
+            renderRunState(msg.state, msg.run_id);
+            loadRuns(false);
+          } else if (msg.type === 'error') {
+            $('errorBanner').classList.remove('hidden');
+            $('errorText').textContent = msg.message;
+          }
+        };
+
+        es.addEventListener('done', () => {
+          es.close();
+          stopElapsedTimer();
+          $('startBtn').disabled = false;
+          setTimeout(() => $('progressBanner').classList.add('hidden'), 1200);
+        });
+
+        es.onerror = () => {
+          es.close();
+          stopElapsedTimer();
+          $('startBtn').disabled = false;
+        };
+      } catch (err) {
+        stopElapsedTimer();
+        $('startBtn').disabled = false;
+        $('progressBanner').classList.add('hidden');
+        $('errorBanner').classList.remove('hidden');
+        $('errorText').textContent = err.message;
+      }
+    }
+
+    async function triggerExpandSavedRun(fileStem) {
+      const btn = $('expandNowBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Expanding blueprint...';
+      }
+      $('errorBanner').classList.add('hidden');
+      try {
+        const res = await fetch(`/api/runs/${encodeURIComponent(fileStem)}/expand`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            provider: $('refineProvider').value || $('primaryProvider').value || null,
+            model: $('strongModel').value.trim() || null,
+            style: state.style,
+            demo_mode: $('optDemo').checked,
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => null);
+          throw new Error(formatApiError(err, `Expansion failed (HTTP ${res.status}).`));
+        }
+        const updated = await res.json();
+        state.activeRunData = updated;
+        renderRunState(updated, fileStem);
+        loadRuns(false);
+      } catch (err) {
+        $('errorBanner').classList.remove('hidden');
+        $('errorText').textContent = err.message;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '📐 Expand Winner Blueprint';
+        }
+      }
+    }
+
+    function renderBlueprintSection(exp) {
+      const tab = state.activeBlueprintTab;
+      if (tab === 'arch') {
+        return `
+          <div class="prose-box" style="margin-bottom:12px;">
+            <h4>Executive Summary</h4>
+            <p>${esc(exp.executive_summary)}</p>
+          </div>
+          <div class="prose-box">
+            <h4>Concrete Architecture / Execution Plan</h4>
+            <pre>${esc(exp.concrete_architecture_or_plan)}</pre>
+          </div>`;
+      }
+      if (tab === 'specs') {
+        return `
+          <div class="prose-box" style="margin-bottom:12px;">
+            <h4>Core Interfaces, Specs & Contracts</h4>
+            <pre>${esc(exp.core_interfaces_or_specs)}</pre>
+          </div>
+          <div class="prose-box">
+            <h4>Worked End-to-End Walkthrough</h4>
+            <pre>${esc(exp.concrete_example_walkthrough)}</pre>
+          </div>`;
+      }
+      if (tab === 'roadmap') {
+        return (exp.step_by_step_mvp_roadmap || []).map(p => `
+          <div class="phase-card">
+            <h5>${esc(p.phase_name)}</h5>
+            <ul class="risk-list">
+              ${(p.deliverables || []).map(d => `<li>${esc(d)}</li>`).join('')}
+            </ul>
+            <div class="success-line">✓ Success Criteria: ${esc(p.success_criteria)}</div>
+          </div>
+        `).join('');
+      }
+      if (tab === 'risks') {
+        const edges = (exp.edge_cases_and_mitigations || []).map(e => `
+          <div class="claim-row" style="flex-direction:column;gap:6px;">
+            <strong style="color:var(--accent);">${esc(e.failure_mode)}</strong>
+            <span style="color:var(--text);">→ ${esc(e.mitigation)}</span>
+          </div>
+        `).join('');
+        const vals = (exp.validation_and_success_metrics || []).map(v => `<li>${esc(v)}</li>`).join('');
+        return `
+          <div style="margin-bottom:14px;">
+            <div class="section-label">Edge Cases & Concrete Mitigations</div>
+            ${edges}
+          </div>
+          <div class="prose-box">
+            <h4>Validation & Falsifiable Metrics</h4>
+            <ul class="risk-list">${vals}</ul>
+          </div>`;
+      }
+      return (exp.first_48_hours_action_plan || []).map((a, idx) => `
+        <label class="checklist-item">
+          <input type="checkbox" />
+          <span><strong>Step ${idx + 1}:</strong> ${esc(a)}</span>
+        </label>
+      `).join('');
+    }
+
+    function renderRunState(run, fileStem) {
+      $('emptyState').classList.add('hidden');
+      const root = $('resultView');
+      root.classList.remove('hidden');
+
+      const w = run.best_idea;
+      const s = w && w.scores ? w.scores : null;
+      const cost = run.cost_summary || {};
+      const iters = run.iterations || [];
+
+      const scoreBarsHtml = s ? `
+        <div class="score-bars">
+          ${[
+            ['Novelty', s.novelty],
+            ['Feasibility', s.feasibility],
+            ['Interesting', s.interestingness],
+            ['Clarity', s.clarity],
+            ['Goal Align', s.goal_alignment],
+          ].map(([label, val]) => `
+            <div class="s-bar-box">
+              <div class="s-bar-top"><span>${label}</span><strong>${Number(val).toFixed(1)}</strong></div>
+              <div class="s-track"><div class="s-fill" style="width:${Math.min(100, val * 10)}%"></div></div>
+            </div>
+          `).join('')}
+        </div>` : '';
+
+      const groundingHtml = w && w.claim_grounding ? `
+        <div class="card">
+          <div class="section-label">🔍 Quantitative Claim Grounding Audit</div>
+          <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px;">${esc(w.claim_grounding.summary)}</p>
+          ${(w.claim_grounding.audited_claims || []).map(item => {
+            const st = (item.status || '').toLowerCase();
+            const cls = st.includes('grounded') ? 'tag-grounded' : (st.includes('caveat') || st.includes('plausible')) ? 'tag-caveat' : 'tag-unverified';
+            return `
+              <div class="claim-row">
+                <span class="claim-tag ${cls}">${esc(item.status)}</span>
+                <div>
+                  <strong style="color:#fff;">${esc(item.claim)}</strong>
+                  <div style="color:var(--text-muted);margin-top:3px;">${esc(item.justification_or_caveat)}</div>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>` : '';
+
+      const trailHtml = w && w.refinement_history && w.refinement_history.length ? `
+        <div class="card">
+          <div class="section-label">🧬 Refinement Trail</div>
+          ${w.refinement_history.map(step => `
+            <div class="trail-item">
+              <div>
+                <strong style="color:var(--cyan);">Gen ${step.iteration}</strong>
+                <span class="badge" style="background:rgba(167,139,250,0.15);color:var(--violet);margin-left:6px;">${esc(step.action)}</span>
+                ${step.new_score !== null && step.new_score !== undefined ? `<span class="badge badge-score" style="margin-left:4px;">${Number(step.new_score).toFixed(2)}</span>` : ''}
+                <span style="font-size:11px;color:var(--text-dim);margin-left:6px;font-family:var(--mono);">${esc(step.model_used)}</span>
+              </div>
+              <div style="color:var(--text-muted);margin-top:4px;">${esc(step.changes_made)}</div>
+            </div>
+          `).join('')}
+        </div>` : '';
+
+      const blueprintCardHtml = w && w.expansion ? `
+        <div class="card" style="border-color:rgba(245,158,11,0.45);">
+          <div class="card-header" style="margin-bottom:10px;">
+            <div>
+              <div class="section-label" style="color:var(--accent);margin-bottom:2px;">📐 Stage 4 — Deep-Dive Execution Blueprint</div>
+              <div style="font-size:12px;color:var(--text-dim);font-family:var(--mono);">Expanded via ${esc(w.expansion.model_used || 'strong model')}</div>
+            </div>
+          </div>
+          <div class="tabs" id="bpTabs">
+            <button class="tab-btn ${state.activeBlueprintTab === 'arch' ? 'active' : ''}" data-tab="arch">Overview & Architecture</button>
+            <button class="tab-btn ${state.activeBlueprintTab === 'specs' ? 'active' : ''}" data-tab="specs">Interfaces & Walkthrough</button>
+            <button class="tab-btn ${state.activeBlueprintTab === 'roadmap' ? 'active' : ''}" data-tab="roadmap">MVP Roadmap</button>
+            <button class="tab-btn ${state.activeBlueprintTab === 'risks' ? 'active' : ''}" data-tab="risks">Edge Cases & Validation</button>
+            <button class="tab-btn ${state.activeBlueprintTab === '48h' ? 'active' : ''}" data-tab="48h">First 48h Action Plan</button>
+          </div>
+          <div id="bpContent">${renderBlueprintSection(w.expansion)}</div>
+        </div>` : `
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <strong style="color:var(--accent);">No Deep-Dive Blueprint Yet</strong>
+            <div style="font-size:13px;color:var(--text-muted);margin-top:3px;">Expand this winning idea into a concrete architecture, specs, walkthrough, roadmap, and 48-hour action plan.</div>
+          </div>
+          <button class="btn-secondary" id="expandNowBtn">📐 Expand Winner Blueprint</button>
+        </div>`;
+
+      const activeIter = iters[state.activeGenTab] || iters[iters.length - 1];
+      const genHtml = iters.length ? `
+        <div class="card">
+          <div class="section-label">📊 Evolutionary Progression by Generation</div>
+          <div class="tabs" id="genTabs">
+            ${iters.map((it, i) => `
+              <button class="tab-btn ${i === state.activeGenTab ? 'active' : ''}" data-gen="${i}">
+                Gen ${it.iteration} (Top ${Number(it.top_score).toFixed(2)})
+              </button>
+            `).join('')}
+          </div>
+          <table class="lb">
+            <thead>
+              <tr>
+                <th>#</th><th>Score</th><th>Candidate Idea</th><th>Nov</th><th>Feas</th><th>Int</th><th>Clar</th><th>Align</th><th>Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(activeIter ? activeIter.all_candidates : []).map((c, idx) => {
+                const sc = c.scores || {};
+                return `
+                  <tr>
+                    <td><strong>#${idx + 1}</strong></td>
+                    <td><strong style="color:var(--emerald);font-family:var(--mono);">${Number(sc.overall || 0).toFixed(2)}</strong></td>
+                    <td>
+                      <strong style="color:#fff;">${esc(c.name)}</strong>
+                      <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${esc(c.description)}</div>
+                    </td>
+                    <td>${Number(sc.novelty || 0).toFixed(1)}</td>
+                    <td>${Number(sc.feasibility || 0).toFixed(1)}</td>
+                    <td>${Number(sc.interestingness || 0).toFixed(1)}</td>
+                    <td>${Number(sc.clarity || 0).toFixed(1)}</td>
+                    <td>${Number(sc.goal_alignment || 0).toFixed(1)}</td>
+                    <td style="font-size:11px;color:var(--text-dim);">${esc(c.lens_or_source)}</td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>` : '';
+
+      root.innerHTML = `
+        <div class="card">
+          <div class="card-header">
+            <div style="flex:1;min-width:260px;">
+              <div class="winner-meta">
+                <span class="badge badge-${esc(run.domain)}">${esc(run.domain)}</span>
+                <span>Run: <code style="font-family:var(--mono);">${esc(run.run_id)}</code></span>
+                <span>• ${run.completed_iterations} gen(s)</span>
+                <span>• ${cost.total_calls || 0} calls • Est. $${Number(cost.estimated_cost_usd || 0).toFixed(4)}</span>
+              </div>
+              <h2 class="winner-title">🏆 ${esc(w ? w.name : 'No winner')}</h2>
+              <div style="font-size:13px;color:var(--text-muted);"><strong>Goal:</strong> ${esc(run.goal)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              ${s ? `<div class="score-hero"><div class="num">${Number(s.overall).toFixed(2)}</div><div class="lbl">Overall / 10</div></div>` : ''}
+            </div>
+          </div>
+
+          <div class="toolbar" style="margin-bottom:14px;">
+            <a class="btn-secondary" style="text-decoration:none;" href="/api/runs/${encodeURIComponent(fileStem)}/markdown" download>⬇ Download Markdown (.md)</a>
+            <a class="btn-secondary" style="text-decoration:none;" href="/api/runs/${encodeURIComponent(fileStem)}" target="_blank">{ } View Raw JSON</a>
+          </div>
+
+          ${scoreBarsHtml}
+
+          ${w ? `
+          <div class="prose-grid">
+            <div class="prose-box">
+              <h4>Description / Pitch</h4>
+              <p>${esc(w.description)}</p>
+            </div>
+            <div class="prose-box">
+              <h4>Why It's Novel / High-Leverage</h4>
+              <p>${esc(w.why_interesting)}</p>
+            </div>
+            <div class="prose-box">
+              <h4>Key Mechanism</h4>
+              <p>${esc(w.key_mechanism)}</p>
+            </div>
+            <div class="prose-box">
+              <h4>Feasibility Notes</h4>
+              <p>${esc(w.feasibility_notes)}</p>
+            </div>
+            <div class="prose-box">
+              <h4>Risks & Open Questions</h4>
+              <ul class="risk-list">
+                ${(w.risks_or_open_questions || []).map(r => `<li>${esc(r)}</li>`).join('')}
+              </ul>
+            </div>
+            <div class="prose-box">
+              <h4>Judge Critique</h4>
+              <p>${esc(s ? s.critique : '—')}</p>
+            </div>
+          </div>` : ''}
+        </div>
+
+        ${blueprintCardHtml}
+        ${groundingHtml}
+        ${trailHtml}
+        ${genHtml}
+      `;
+
+      // Bind dynamic listeners
+      const bpTabs = $('bpTabs');
+      if (bpTabs) {
+        bpTabs.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.onclick = () => {
+            state.activeBlueprintTab = btn.dataset.tab;
+            renderRunState(run, fileStem);
+          };
+        });
+      }
+
+      const genTabs = $('genTabs');
+      if (genTabs) {
+        genTabs.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.onclick = () => {
+            state.activeGenTab = parseInt(btn.dataset.gen, 10);
+            renderRunState(run, fileStem);
+          };
+        });
+      }
+
+      const expBtn = $('expandNowBtn');
+      if (expBtn) {
+        expBtn.onclick = () => triggerExpandSavedRun(fileStem);
+      }
+    }
+
+    // Wire static controls
+    $('domainPills').querySelectorAll('.pill-btn').forEach(btn => {
+      btn.onclick = () => {
+        $('domainPills').querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.domain = btn.dataset.domain;
+        $('goalInput').value = state.defaultGoals[state.domain] || '';
+      };
+    });
+
+    $('stylePills').querySelectorAll('.pill-btn').forEach(btn => {
+      btn.onclick = () => {
+        $('stylePills').querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.style = btn.dataset.style;
+      };
+    });
+
+    $('effortPills').querySelectorAll('.pill-btn').forEach(btn => {
+      btn.onclick = () => {
+        $('effortPills').querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyEffortPreset(btn.dataset.effort);
+      };
+    });
+
+    ['batchSize', 'maxIters', 'judgePasses', 'maxCalls', 'optGrounding', 'optDiversity', 'optExpansion', 'altProviders', 'secondOpinionProvider'].forEach(id => {
+      const el = $(id);
+      if (el) {
+        el.addEventListener('input', updateEstimatedCalls);
+        el.addEventListener('change', updateEstimatedCalls);
+      }
+    });
+
+    $('fillDefaultGoal').onclick = () => {
+      $('goalInput').value = state.defaultGoals[state.domain] || '';
+    };
+
+    $('startBtn').onclick = () => startRun(false);
+    $('quickDemoBtn').onclick = () => startRun(true);
+    $('refreshRunsBtn').onclick = () => loadRuns(false);
+
+    // Boot
+    (async () => {
+      await loadProviders();
+      await loadRuns(true);
+    })();
+  </script>
+</body>
+</html>

@@ -1,4 +1,5 @@
-export type ProjectDomain = "Cloud & IT" | "Full-Stack" | "Systems" | "Web3";
+export type ProjectDomain =
+  "AI & Agents" | "Cloud & IT" | "Full-Stack" | "Systems" | "Web3";
 
 export interface ArchitectureMetric {
   label: string;
@@ -37,6 +38,7 @@ export interface CaseStudy {
 
 export const PROJECT_DOMAINS: readonly ("All" | ProjectDomain)[] = [
   "All",
+  "AI & Agents",
   "Cloud & IT",
   "Full-Stack",
   "Systems",
@@ -300,51 +302,67 @@ const CASE_STUDY_DATA = [
     },
   },
   {
-    slug: "mavindao-miami-hack-week",
-    title: "MavinDAO — Creator SubDAO Platform",
+    slug: "ideaforge",
+    title: "Idea Forge — Multi-Agent Idea Evolution Harness",
     tagline:
-      "Miami Hack Week '22 Web3 application enabling creators to launch fan-governed subDAOs on Polygon directly from the browser.",
-    domain: "Web3",
-    year: "2022",
+      "Python harness that drafts ideas in parallel, judges and refines them over several generations, then expands the winner into an execution blueprint.",
+    domain: "AI & Agents",
+    year: "2026",
     featured: true,
-    statusLabel: "Miami Hack Week '22",
     problem:
-      "Independent creators and communities lacked an accessible way to spin up token-gated voting and collaborative decision-making without hand-deploying contracts.",
+      "A single LLM prompt tends to return one plausible, generic idea with no comparison against alternatives, no check on its claims, and no path from pitch to plan.",
     architecture: [
-      "Browser-based contract deployment flow built with React and web3.js (web3.eth.Contract) targeting the Polygon Mumbai testnet.",
-      "Moralis backend integration managing wallet authentication, chain state queries, and creator subDAO metadata.",
-      "Collaborative 4-person hackathon build spanning engineering, product, and design under a tight event deadline.",
+      "Evolutionary loop in Python: agents draft candidates through different lenses, a judge scores them, and the strongest are refined or hybridized while a fresh-from-goal restart keeps the pool diverse.",
+      "Judging covers five dimensions (novelty, feasibility, interestingness, clarity, and goal alignment), and a separate claim-grounding audit labels numbers as grounded or unverified.",
+      "Provider-agnostic LLM layer for Gemini, OpenAI, Anthropic, xAI, DeepSeek, Mistral, Groq, OpenRouter, and custom endpoints, with separate generation, judge, and refine roles.",
+      "FastAPI Studio web UI that streams each stage over Server-Sent Events, alongside a Rich command-line interface and Pydantic data models.",
     ],
     outcome:
-      "Shipped a working hackathon prototype showcased on Devpost during Miami Hack Week '22, demonstrating end-to-end creator DAO creation and fan governance flows.",
+      "Built a working Studio and CLI that take a goal from first drafts to a scored winner with a refinement trail and blueprint. The live demo runs the Studio interface in the browser, with a sample replay that needs no API key.",
     metrics: [
-      { label: "Network", value: "Polygon", delta: "EVM Testnet" },
-      { label: "Deployment", value: "Web3.js", delta: "In-Browser" },
-      { label: "Collaboration", value: "4-Person", delta: "Hackathon" },
+      { label: "Judge Rubric", value: "5 Dimensions", delta: "Goal-Aligned" },
+      { label: "Pipeline", value: "4 Stages", delta: "Draft → Blueprint" },
+      { label: "LLM Providers", value: "8 + Custom", delta: "Role-Based" },
     ],
-    stack: ["JavaScript", "React", "Solidity", "Web3.js", "Polygon", "Moralis"],
+    stack: [
+      "Python",
+      "FastAPI",
+      "Pydantic",
+      "Server-Sent Events",
+      "Multi-Provider LLMs",
+      "Rich CLI",
+    ],
     buildLog: [
       {
-        phase: "01 · Creator-Friendly Contract Deployment",
+        phase: "01 · Generate, Judge, Refine Loop",
         constraint:
-          "Non-technical creators cannot compile or deploy Solidity contracts manually via CLI tools.",
+          "Asking one model for one answer hides weak ideas, and refining a single idea converges too early.",
         decision:
-          "Wired web3.eth.Contract deployment directly into the web frontend with MetaMask signing on Polygon Mumbai.",
+          "Split the work into parallel drafting lenses, a comparative judge, and a refiner that answers the judge's critique, with a diversity restart in later generations.",
         verification:
-          "Demonstrated live subDAO contract deployment and fan voting flow during Miami Hack Week '22.",
+          "Each run records every candidate, its scores, and its refinement history, so any winner can be traced back to its first draft.",
       },
       {
-        phase: "02 · Rapid Cross-Functional Delivery",
+        phase: "02 · Claim Grounding",
         constraint:
-          "Needed a cohesive UX, contract layer, and wallet onboarding within a single hackathon sprint.",
+          "Generated ideas often include confident numbers that nothing in the run supports.",
         decision:
-          "Used Moralis SDK to offload wallet auth and indexing so engineering time stayed focused on contract deployment and governance UX.",
+          "Added an audit step that reviews quantitative claims and labels each one, with a justification or caveat.",
         verification:
-          "Published open-source repository and Devpost submission with complete local setup instructions.",
+          "The bundled sample run labels its CPU overhead target as unverified and its fixed memory ceiling as a grounded bound.",
+      },
+      {
+        phase: "03 · Studio, Streaming & Blueprint",
+        constraint:
+          "Multi-stage runs take time, and a scored idea alone is still far from something to build.",
+        decision:
+          "Streamed stage and generation events to the Studio, and added a final stage that expands the winner into architecture, specs, roadmap, risks, and a 48-hour plan.",
+        verification:
+          "Offline Demo Mode exercises the full interface, from drafts to blueprint, without an API key.",
       },
     ],
     links: {
-      repo: "https://github.com/brandonbehbahani/MavinDAO",
+      live: "/demos/ideaforge/",
     },
   },
   {

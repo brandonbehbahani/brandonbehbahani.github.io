@@ -68,6 +68,7 @@ const WALKTHROUGH_REGISTRY: Partial<Record<string, ComponentType>> = {
 };
 
 const DOMAIN_TONE: Record<ProjectDomain, BadgeTone> = {
+  "AI & Agents": "amber",
   "Cloud & IT": "amber",
   "Full-Stack": "magenta",
   Systems: "cyan",
