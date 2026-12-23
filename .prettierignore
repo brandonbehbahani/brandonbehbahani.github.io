@@ -5,3 +5,7 @@ build
 coverage
 package-lock.json
 next-env.d.ts
+
+# Copied verbatim from the Idea Forge repo; reformatting would hide real differences.
+public/demos/ideaforge/index.html
+public/demos/ideaforge/data

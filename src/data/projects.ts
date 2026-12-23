@@ -1,4 +1,5 @@
-export type ProjectDomain = "Cloud & IT" | "Full-Stack" | "Systems" | "Web3";
+export type ProjectDomain =
+  "AI & Agents" | "Cloud & IT" | "Full-Stack" | "Systems" | "Web3";
 
 export interface ArchitectureMetric {
   label: string;
@@ -37,6 +38,7 @@ export interface CaseStudy {
 
 export const PROJECT_DOMAINS: readonly ("All" | ProjectDomain)[] = [
   "All",
+  "AI & Agents",
   "Cloud & IT",
   "Full-Stack",
   "Systems",
@@ -112,6 +114,70 @@ const CASE_STUDY_DATA = [
           "Delivered standardized runbooks and validation checklists for incident response, backups, and team operational handover.",
       },
     ],
+  },
+  {
+    slug: "ideaforge",
+    title: "Idea Forge — Multi-Agent Idea Evolution Harness",
+    tagline:
+      "Python harness that drafts ideas in parallel, judges and refines them over several generations, then expands the winner into an execution blueprint.",
+    domain: "AI & Agents",
+    year: "2026",
+    featured: true,
+    problem:
+      "A single LLM prompt tends to return one plausible, generic idea with no comparison against alternatives, no check on its claims, and no path from pitch to plan.",
+    architecture: [
+      "Evolutionary loop in Python: agents draft candidates through different lenses, a judge scores them, and the strongest are refined or hybridized while a fresh-from-goal restart keeps the pool diverse.",
+      "Judging covers five dimensions (novelty, feasibility, interestingness, clarity, and goal alignment), and a separate claim-grounding audit labels numbers as grounded or unverified.",
+      "Provider-agnostic LLM layer for Gemini, OpenAI, Anthropic, xAI, DeepSeek, Mistral, Groq, OpenRouter, and custom endpoints, with separate generation, judge, and refine roles.",
+      "FastAPI Studio web UI that streams each stage over Server-Sent Events, alongside a Rich command-line interface and Pydantic data models.",
+    ],
+    outcome:
+      "Built a working Studio and CLI that take a goal from first drafts to a scored winner with a refinement trail and blueprint. The live demo runs the Studio interface in the browser, with a sample replay that needs no API key.",
+    metrics: [
+      { label: "Judge Rubric", value: "5 Dimensions", delta: "Goal-Aligned" },
+      { label: "Pipeline", value: "4 Stages", delta: "Draft → Blueprint" },
+      { label: "LLM Providers", value: "8 + Custom", delta: "Role-Based" },
+    ],
+    stack: [
+      "Python",
+      "FastAPI",
+      "Pydantic",
+      "Server-Sent Events",
+      "Multi-Provider LLMs",
+      "Rich CLI",
+    ],
+    buildLog: [
+      {
+        phase: "01 · Generate, Judge, Refine Loop",
+        constraint:
+          "Asking one model for one answer hides weak ideas, and refining a single idea converges too early.",
+        decision:
+          "Split the work into parallel drafting lenses, a comparative judge, and a refiner that answers the judge's critique, with a diversity restart in later generations.",
+        verification:
+          "Each run records every candidate, its scores, and its refinement history, so any winner can be traced back to its first draft.",
+      },
+      {
+        phase: "02 · Claim Grounding",
+        constraint:
+          "Generated ideas often include confident numbers that nothing in the run supports.",
+        decision:
+          "Added an audit step that reviews quantitative claims and labels each one, with a justification or caveat.",
+        verification:
+          "The bundled sample run labels its CPU overhead target as unverified and its fixed memory ceiling as a grounded bound.",
+      },
+      {
+        phase: "03 · Studio, Streaming & Blueprint",
+        constraint:
+          "Multi-stage runs take time, and a scored idea alone is still far from something to build.",
+        decision:
+          "Streamed stage and generation events to the Studio, and added a final stage that expands the winner into architecture, specs, roadmap, risks, and a 48-hour plan.",
+        verification:
+          "Offline Demo Mode exercises the full interface, from drafts to blueprint, without an API key.",
+      },
+    ],
+    links: {
+      live: "/demos/ideaforge/",
+    },
   },
   {
     slug: "tidepool-hub",

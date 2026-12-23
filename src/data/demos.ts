@@ -11,7 +11,10 @@ export interface DemoEntry {
   title: string;
   category: DemoCategory;
   status: DemoStatus;
-  /** Only published demos get a route and an "Open demo" link. */
+  /**
+   * Only published demos get a /projects route and an "Open demo" link. Standalone demos
+   * under /demos/ stay unpublished here and are linked from the case study's `links.live`.
+   */
   published: boolean;
   repo?: string;
   summary: string;
@@ -20,8 +23,7 @@ export interface DemoEntry {
   realVsSimulated: readonly RealityNote[];
 }
 
-/** Idea Forge has a demo entry but no case study on the home page yet. */
-export type DemoSlug = CaseStudySlug | "ideaforge";
+export type DemoSlug = CaseStudySlug;
 
 /** Title and repo come from the case study so the two registries cannot drift. */
 function fromCaseStudy(slug: CaseStudySlug): Pick<DemoEntry, "title" | "repo"> {
@@ -117,14 +119,16 @@ const DEMO_REGISTRY = {
   },
   ideaforge: {
     slug: "ideaforge",
-    title: "Idea Forge",
+    ...fromCaseStudy("ideaforge"),
     category: "byo-key",
-    status: "planned",
+    status: "live",
     published: false,
-    summary: "Planned demo that runs on sample data or your own API key.",
+    summary:
+      "The Idea Forge Studio interface as a standalone page, running on a bundled sample run or your own API key.",
     realVsSimulated: [
-      "Real: responses requested with your own API key.",
-      "Simulated: sample output shown when no key is set.",
+      "Real: the Studio interface, and responses requested with your own API key.",
+      "Simulated: Offline Demo Mode replays a bundled sample run on a timer.",
+      "Simulated: the Python backend is replaced by a lighter in-browser version of its loop.",
     ],
   },
 } as const satisfies { [Slug in DemoSlug]: DemoEntry & { slug: Slug } };

@@ -65,6 +65,7 @@ const WALKTHROUGH_REGISTRY: Partial<Record<string, ComponentType>> = {
 };
 
 const DOMAIN_TONE: Record<ProjectDomain, BadgeTone> = {
+  "AI & Agents": "amber",
   "Cloud & IT": "amber",
   "Full-Stack": "magenta",
   Systems: "cyan",
@@ -91,6 +92,8 @@ function CaseStudySlide({
 }) {
   const WalkthroughComponent = WALKTHROUGH_REGISTRY[study.slug];
   const publishedDemo = getPublishedDemo(study.slug);
+  // Standalone demos are static files in public/, so they need a plain link, not <Link>.
+  const isStandaloneDemo = study.links?.live?.startsWith("/demos/") ?? false;
   const [detailTab, setDetailTab] = useState<DetailTab>("architecture");
 
   const toggleDetails = () => {
@@ -149,12 +152,15 @@ function CaseStudySlide({
               {study.links.live && (
                 <a
                   href={study.links.live}
-                  target="_blank"
-                  rel="noreferrer"
+                  {...(isStandaloneDemo ? {} : { target: "_blank", rel: "noreferrer" })}
                   className="inline-flex items-center gap-1 text-ink transition-colors hover:text-magenta-signal"
                 >
-                  <span>Live</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
+                  <span>{isStandaloneDemo ? "Live demo" : "Live"}</span>
+                  {isStandaloneDemo ? (
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  ) : (
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  )}
                 </a>
               )}
             </div>

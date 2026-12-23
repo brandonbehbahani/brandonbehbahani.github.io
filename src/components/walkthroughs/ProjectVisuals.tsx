@@ -1337,8 +1337,300 @@ function BreadCrumbMiamiVisual() {
   );
 }
 
+/**
+ * 07 · Idea Forge — Seed Goal → Parallel Lens Drafts → 5-Dimension Judge → Refine → Blueprint
+ */
+function IdeaForgeVisual() {
+  const drafts: ReadonlyArray<{
+    y: number;
+    lens: string;
+    note: string;
+    color: string;
+    kept: boolean;
+  }> = [
+    { y: 20, lens: "LENS A", note: "Kept", color: "var(--accent-cyan)", kept: true },
+    { y: 80, lens: "LENS B", note: "Kept", color: "var(--accent-magenta)", kept: true },
+    { y: 140, lens: "LENS C", note: "Dropped", color: "var(--text-subtle)", kept: false },
+  ];
+  const dimensions: ReadonlyArray<{ label: string; width: number }> = [
+    { label: "Novelty", width: 40 },
+    { label: "Feasible", width: 32 },
+    { label: "Interest", width: 42 },
+    { label: "Clarity", width: 36 },
+    { label: "Goal fit", width: 45 },
+  ];
+
+  return (
+    <VisualStageFrame
+      label="Live Pipeline Preview · Evolutionary Idea Harness"
+      status="Generate → Judge → Refine → Blueprint"
+    >
+      <svg
+        viewBox="0 0 640 208"
+        className="h-auto w-full select-none"
+        role="img"
+        aria-label="Animated Idea Forge pipeline showing a goal fanning out to three agent drafts, a judge scoring five dimensions, a refinement loop, and the winning idea becoming a blueprint"
+      >
+        {/* Animated Idea Flows */}
+        <g fill="none" strokeWidth="1.8" strokeLinecap="round">
+          {drafts.map((draft) => (
+            <g key={draft.lens} stroke={draft.color}>
+              <path
+                d={`M104 104 C124 104, 124 ${draft.y + 24}, 144 ${draft.y + 24}`}
+                className="svg-dash-flow"
+              />
+              <path
+                d={`M240 ${draft.y + 24} C262 ${draft.y + 24}, 262 104, 284 104`}
+                className="svg-dash-flow-slow"
+                strokeOpacity={draft.kept ? 1 : 0.5}
+              />
+            </g>
+          ))}
+          <line
+            x1="404"
+            y1="104"
+            x2="434"
+            y2="104"
+            stroke="var(--accent-amber)"
+            className="svg-dash-flow"
+          />
+          {/* Refined ideas go back to the judge */}
+          <path
+            d="M463 134 C463 204, 344 206, 344 184"
+            stroke="var(--accent-amber)"
+            className="svg-dash-flow-slow"
+          />
+          <line
+            x1="492"
+            y1="104"
+            x2="522"
+            y2="104"
+            stroke="var(--accent-emerald)"
+            className="svg-dash-flow"
+          />
+        </g>
+
+        {/* Seed Goal */}
+        <g transform="translate(14, 74)">
+          <rect
+            width="90"
+            height="60"
+            rx="9"
+            fill="var(--bg-void)"
+            stroke="var(--accent-amber)"
+            strokeWidth="1.4"
+          />
+          <text
+            x="45"
+            y="26"
+            textAnchor="middle"
+            fill="var(--accent-amber)"
+            fontSize="8.5"
+            fontWeight="700"
+            fontFamily="var(--font-mono), monospace"
+          >
+            SEED
+          </text>
+          <text
+            x="45"
+            y="43"
+            textAnchor="middle"
+            fill="var(--text-primary)"
+            fontSize="10"
+            fontWeight="700"
+            fontFamily="var(--font-mono), monospace"
+          >
+            Your goal
+          </text>
+        </g>
+
+        {/* Parallel Agent Drafts */}
+        {drafts.map((draft, i) => (
+          <g
+            key={draft.lens}
+            transform={`translate(144, ${draft.y})`}
+            opacity={draft.kept ? 1 : 0.7}
+          >
+            <rect
+              width="96"
+              height="48"
+              rx="8"
+              fill="var(--bg-void)"
+              stroke={draft.color}
+              strokeWidth="1.3"
+              strokeDasharray={draft.kept ? undefined : "4 3"}
+            />
+            <circle
+              cx="14"
+              cy="17"
+              r="3"
+              fill={draft.color}
+              className="svg-soft-beat"
+              style={{ animationDelay: `${i * 0.5}s` }}
+            />
+            <text
+              x="24"
+              y="20"
+              fill="var(--text-primary)"
+              fontSize="9.5"
+              fontWeight="700"
+              fontFamily="var(--font-mono), monospace"
+            >
+              {draft.lens}
+            </text>
+            <text
+              x="14"
+              y="37"
+              fill={draft.color}
+              fontSize="8.5"
+              fontWeight="600"
+              fontFamily="var(--font-mono), monospace"
+            >
+              {draft.note}
+            </text>
+          </g>
+        ))}
+
+        {/* Judge: Five Scoring Dimensions */}
+        <g transform="translate(284, 24)">
+          <rect
+            width="120"
+            height="160"
+            rx="10"
+            fill="var(--bg-void)"
+            stroke="var(--accent-cyan)"
+            strokeWidth="1.4"
+          />
+          <text
+            x="60"
+            y="24"
+            textAnchor="middle"
+            fill="var(--accent-cyan)"
+            fontSize="9"
+            fontWeight="700"
+            fontFamily="var(--font-mono), monospace"
+          >
+            JUDGE
+          </text>
+          {dimensions.map((dimension, i) => (
+            <g key={dimension.label} transform={`translate(10, ${44 + i * 24})`}>
+              <text
+                y="6"
+                fill="var(--text-muted)"
+                fontSize="8"
+                fontFamily="var(--font-mono), monospace"
+              >
+                {dimension.label}
+              </text>
+              <rect
+                x="50"
+                width="50"
+                height="7"
+                rx="3.5"
+                fill="var(--bg-surface)"
+                stroke="var(--border-hairline)"
+              />
+              <rect
+                x="50"
+                width={dimension.width}
+                height="7"
+                rx="3.5"
+                fill="var(--accent-cyan)"
+                className="svg-soft-beat"
+                style={{ animationDelay: `${i * 0.3}s` }}
+              />
+            </g>
+          ))}
+        </g>
+
+        {/* Evolutionary Refinement */}
+        <g transform="translate(463, 104)">
+          <circle
+            r="36"
+            fill="none"
+            stroke="var(--accent-amber)"
+            strokeOpacity="0.35"
+            className="svg-radar-ring"
+          />
+          <circle
+            r="29"
+            fill="var(--bg-void)"
+            stroke="var(--accent-amber)"
+            strokeWidth="1.6"
+          />
+          <text
+            y="3"
+            textAnchor="middle"
+            fill="var(--accent-amber)"
+            fontSize="8.5"
+            fontWeight="700"
+            fontFamily="var(--font-mono), monospace"
+          >
+            REFINE
+          </text>
+          <text
+            y="-44"
+            textAnchor="middle"
+            fill="var(--text-subtle)"
+            fontSize="8"
+            fontFamily="var(--font-mono), monospace"
+          >
+            Next gen
+          </text>
+        </g>
+
+        {/* Winning Blueprint */}
+        <g transform="translate(522, 44)">
+          <rect
+            width="104"
+            height="120"
+            rx="10"
+            fill="var(--bg-void)"
+            stroke="var(--accent-emerald)"
+            strokeWidth="1.5"
+          />
+          <text
+            x="52"
+            y="24"
+            textAnchor="middle"
+            fill="var(--accent-emerald)"
+            fontSize="9"
+            fontWeight="700"
+            fontFamily="var(--font-mono), monospace"
+          >
+            BLUEPRINT
+          </text>
+          {["Architecture", "Roadmap", "Risks", "48h plan"].map((item, i) => (
+            <g key={item} transform={`translate(12, ${43 + i * 19})`}>
+              <circle
+                cx="3"
+                cy="0"
+                r="3"
+                fill="var(--accent-emerald)"
+                className="svg-soft-beat"
+                style={{ animationDelay: `${i * 0.4}s` }}
+              />
+              <text
+                x="12"
+                y="3"
+                fill="var(--text-primary)"
+                fontSize="8.5"
+                fontFamily="var(--font-mono), monospace"
+              >
+                {item}
+              </text>
+            </g>
+          ))}
+        </g>
+      </svg>
+    </VisualStageFrame>
+  );
+}
+
 export function ProjectVisualPreview({ slug }: { slug: string }) {
   switch (slug) {
+    case "ideaforge":
+      return <IdeaForgeVisual />;
     case "cafe-shop-aws-infrastructure":
       return <CafeShopAwsVisual />;
     case "tidepool-hub":
