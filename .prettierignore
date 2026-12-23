@@ -5,7 +5,4 @@ build
 coverage
 package-lock.json
 next-env.d.ts
-
-# Copied verbatim from the Hearth repo
-public/demos/hearth/index.html
-public/demos/hearth/assets
+public/demos/place-brush/**

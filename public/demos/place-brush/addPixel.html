@@ -1,0 +1,32 @@
+<html>
+
+
+    <head>
+
+    </head>
+
+    <body>
+
+        <script type="module">
+            // Demo change: removed the "firebase/firestore" import, which browsers cannot resolve.
+
+            
+
+            async function addSquare(){
+    
+                try {
+                const docRef = await addDoc(collection(db, "users"), {
+                    first: "Ada",
+                    last: "Lovelace",
+                    born: 1815
+                });
+                console.log("Document written with ID: ", docRef.id);
+                } catch (e) {
+                console.error("Error adding document: ", e);
+                }
+            }
+        </script>
+
+        <button onclick="">add a colored pixel</button>
+    </body>
+</html>
