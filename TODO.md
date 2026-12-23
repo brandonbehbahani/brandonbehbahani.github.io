@@ -122,6 +122,8 @@ Do these first, in order. Each is one bot run.
 - [ ] **C8 · SOP checklist panel.** Interactive checklist grouped by the 6 Well-Architected pillars, items taken from the card's buildLog/outcome only (provisioning, backup/recovery, change control, handover). **Verify:** every item traceable to C1; screenshot.
 - [ ] **C9 · Card link + final verification.** Confirm F10 link appears on the Café Shop card; run full Verification criteria (section 6). **Verify:** verify output, screenshots light/dark/mobile saved and linked in PR.
 
+- [ ] **T7 · Remake TidepoolHub demo to match the `tidepool` repo's look (Brandon, 2026-12-22).** Replace the portfolio-skinned `/projects/tidepool-hub/` page with a standalone demo (`/demos/tidepool-hub/`) that copies and preserves the real look, styling, layout, and effects of the `brandonbehbahani/tidepool` repository verbatim (per the Source-repo visual fidelity rule in `AGENTS.md`). **Verify:** `npm run verify` passes; headless Chrome confirms zero 404s/console errors on desktop and 375px mobile; screenshots attached.
+
 ### 5.2 TidepoolHub — ERC-1155 Bonding Curve Protocol
 
 **Demo plan:** A working 4-scene simulator already exists (`TidepoolWalkthrough`, opened from the card). **Do not rewrite it.** Audit it against the demo standard, label simulated parts honestly (the scenes cover patronage, warmup/staking, 5% exit tax and royalties, which go beyond the `TidepoolHub.sol` / `CurveMath.sol` slice in the repo), and decide whether to also mount it on its own page `/projects/tidepool-hub/` reusing the same component.
