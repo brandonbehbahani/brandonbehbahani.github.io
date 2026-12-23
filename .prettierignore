@@ -5,3 +5,4 @@ build
 coverage
 package-lock.json
 next-env.d.ts
+public/demos/place-brush/**
