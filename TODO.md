@@ -217,6 +217,7 @@ A demo is "done" only when all are true and evidenced in its PR:
 - [ ] `out/projects/<slug>/index.html` exists; route opens **directly by URL** with trailing slash and survives **refresh** in the served `./out`.
 - [ ] Linked from its project card on `/` ("Open demo"), and "Back to projects" returns to `/#work`.
 - [ ] Category behavior met: BYO key → banner, modal, Forget key, offline/sample mode default, clear errors; Local software → preview label, `InstallModal` per-OS steps, no faked actions; Simulator → visible "Simulated" label.
+- [ ] **Source-repo visual fidelity:** The live demo reflects the real look of its corresponding project repo (verbatim styles, layout, canvases, sprites, animations, and background effects — not re-skinned into the portfolio layout).
 - [ ] "What's real vs simulated" notes are accurate to the source files/facts (no invented features).
 - [ ] No console errors or warnings during a full click-through.
 - [ ] No unexpected network requests (DevTools Network); no secrets in `src/` or `out/` (F12 grep is clean).
