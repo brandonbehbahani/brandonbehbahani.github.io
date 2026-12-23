@@ -87,7 +87,7 @@ export function ExperienceTimeline({
   }, [totalChapters]);
 
   return (
-    <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
       {/* Left Sticky Editorial Header + Vertical Chapter Progress Spine */}
       <div className="space-y-8 lg:sticky lg:top-28 lg:col-span-5">
         <SectionHeading
