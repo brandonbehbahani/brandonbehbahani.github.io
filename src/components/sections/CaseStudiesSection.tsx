@@ -10,12 +10,14 @@ import {
   ChevronUp,
   GitBranch,
   Layers,
+  MonitorPlay,
   Pause,
   Play,
   PlayCircle,
   Terminal,
 } from "lucide-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import {
   type ComponentType,
   type KeyboardEvent,
@@ -29,6 +31,7 @@ import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { ProjectVisualPreview } from "@/components/walkthroughs/ProjectVisuals";
+import { getPublishedDemo } from "@/data/demos";
 import {
   CASE_STUDIES,
   PROJECT_DOMAINS,
@@ -87,6 +90,7 @@ function CaseStudySlide({
   slideCycleKey: string;
 }) {
   const WalkthroughComponent = WALKTHROUGH_REGISTRY[study.slug];
+  const publishedDemo = getPublishedDemo(study.slug);
   const [detailTab, setDetailTab] = useState<DetailTab>("architecture");
 
   const toggleDetails = () => {
@@ -240,6 +244,16 @@ function CaseStudySlide({
                   : "Launch Interactive Simulator"}
               </span>
             </button>
+          )}
+
+          {publishedDemo && (
+            <Link
+              href={`/projects/${publishedDemo.slug}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline-strong bg-void/65 px-3.5 py-2 font-mono text-xs font-medium text-ink transition-colors hover:border-cyan-signal/60 hover:text-cyan-signal"
+            >
+              <MonitorPlay aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>Open demo</span>
+            </Link>
           )}
         </div>
 
