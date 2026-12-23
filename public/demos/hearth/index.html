@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HEARTH</title>
+    <link rel="preload" as="image" type="image/webp" href="./assets/sprites/hearth_atlas.webp">
+    <link rel="preload" as="image" type="image/webp" href="./assets/sprites/hearth_ground.webp">
+    <link rel="stylesheet" href="./assets/style.min.css">
+    <link rel="stylesheet" href="./demo-overlay.css">
+    <script src="./demo-shim.js"></script>
+    <script src="./assets/flyover_gl.min.js" defer></script>
+    <script src="./assets/app.min.js" defer></script>
+</head>
+
+<body data-theme="night" data-glitch="corrupted">
+    <canvas id="hearth-flyover" aria-hidden="true"></canvas>
+    <header>
+        <div class="header-left">
+            <div class="brand-lockup">
+                <svg class="brand-mark" width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <polygon points="12,1.5 21,6.75 21,17.25 12,22.5 3,17.25 3,6.75" stroke="currentColor" stroke-width="1.4" />
+                    <path d="M12 5.5C8.8 8.8 7.8 12.6 12 18C16.2 12.6 15.2 8.8 12 5.5Z" fill="#4ef2a1" />
+                    <line x1="5" y1="12" x2="19" y2="12" stroke="#2cf6ff" stroke-width="1.2" stroke-dasharray="2 2" />
+                    <line x1="7" y1="14.5" x2="17" y2="14.5" stroke="#ff3d81" stroke-width="0.9" stroke-dasharray="3 2" />
+                </svg>
+                <h1 class="hearth-wordmark" data-text="HEARTH">HEARTH</h1>
+            </div>
+            <div class="security-badges">
+                <span class="badge badge-leaf" title="Hybrid Post-Quantum MLS Ciphersuite">
+                    <span class="pulse-dot" aria-hidden="true"></span>
+                    ML-KEM-768+X25519 · ChaCha20 · ML-DSA-44
+                </span>
+                <span class="badge badge-warn" title="Set HEARTH_PASSPHRASE to encrypt keys &amp; chat.db on disk">VAULT: UNLOCKED</span>
+                <span class="badge badge-cyan" title="Tor v3 Client Authorization active">TOR: DARK</span>
+                <span class="badge badge-magenta" title="Pure batched fixed-interval sync with 1 KiB idle cover traffic">COVER: ON</span>
+                <span class="badge" title="Set HEARTH_LAN_SYNC=1 for local off-grid LAN sync">LAN: OFF</span>
+            </div>
+        </div>
+        <div class="header-right">
+            <button id="theme-mode-btn" type="button" class="action-btn theme-toggle" title="Toggle Night (Dark) / Day (Light) flyover mode">MODE: NIGHT</button>
+            <button id="glitch-mode-btn" type="button" class="action-btn glitch-toggle" title="Cycle glitchcore intensity">GLITCH: MAX</button>
+            <div id="status" title="Peer ID: 9f3ac27be481">k7qm3vxdw2npz5tah6rfy4jcb7eouls3g5ixq2mkv6dtn4wap3zryhcd.onion</div>
+        </div>
+    </header>
+
+    <main>
+        <section id="sidebar">
+            <div class="sidebar-section">
+                <h2>Circles</h2>
+                <div id="circle-list">
+                    <div class="muted">Loading Circles...</div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h2>Create Circle</h2>
+                <form id="create-circle-form">
+                    <div class="input-group">
+                        <label for="circle-name-input">Circle Name</label>
+                        <input id="circle-name-input" type="text" name="name" placeholder="NEIGHBORHOOD" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="creator-name-input">Your Name</label>
+                        <input id="creator-name-input" type="text" name="display_name" placeholder="YOUR_NAME" required>
+                    </div>
+                    <button type="submit" class="sidebar-btn">Create Circle</button>
+                </form>
+            </div>
+
+            <div class="sidebar-section">
+                <h2>Join (MemberVouch)</h2>
+                <form id="join-circle-form">
+                    <div class="input-group">
+                        <label for="invite-uri-input">Invite URI</label>
+                        <input id="invite-uri-input" type="text" name="invite_uri" placeholder="hearth://circle-invite/v1/..." required>
+                    </div>
+                    <div class="input-group">
+                        <label for="join-name-input">Your Name</label>
+                        <input id="join-name-input" type="text" name="display_name" placeholder="YOUR_NAME" required>
+                    </div>
+                    <button type="submit" class="sidebar-btn">Join Circle</button>
+                </form>
+                <div id="circle-feedback" class="feedback"></div>
+            </div>
+
+            <details class="sidebar-section">
+                <summary class="legacy-summary">Verify Bridge Intro</summary>
+                <form id="verify-intro-form">
+                    <div class="input-group">
+                        <label for="verify-intro-uri">Intro URI</label>
+                        <input id="verify-intro-uri" type="text" placeholder="hearth://bridge-intro/v1/..." required>
+                    </div>
+                    <button type="submit" class="sidebar-btn">Verify Vouch</button>
+                </form>
+                <div id="verify-intro-result" class="feedback"></div>
+            </details>
+        </section>
+
+        <section id="chat-container">
+            <div id="circle-bar" class="circle-bar">
+                <div class="circle-bar-info">
+                    <strong id="active-circle-name">Select or Create a Circle</strong>
+                    <span id="active-circle-meta" class="muted">Hybrid PQ MLS · MemberVouch · Join-Epoch Forward Secrecy</span>
+                </div>
+                <div class="circle-bar-actions">
+                    <button id="issue-invite-btn" type="button" class="action-btn action-solar" disabled>Issue Vouch Invite</button>
+                    <button id="toggle-lanterns-btn" type="button" class="action-btn" disabled>Lanterns</button>
+                    <button id="toggle-members-btn" type="button" class="action-btn" disabled>Members</button>
+                </div>
+            </div>
+
+            <div id="invite-box" class="invite-box hidden">
+                <div class="invite-box-row">
+                    <span id="invite-box-title">SINGLE-USE MEMBERVOUCH INVITE (INCLUDES TOR CLIENT AUTH):</span>
+                    <button id="copy-invite-btn" type="button" class="action-btn">Copy</button>
+                    <button id="close-invite-btn" type="button" class="action-btn">Close</button>
+                </div>
+                <div class="invite-qr-layout">
+                    <img id="invite-qr-img" class="qr-img hidden" alt="Scannable QR Code">
+                    <textarea id="invite-uri-output" readonly rows="4"></textarea>
+                </div>
+            </div>
+
+            <div id="safety-box" class="invite-box hidden">
+                <div class="invite-box-row">
+                    <span id="safety-box-title">SAFETY NUMBER VERIFICATION</span>
+                    <button id="toggle-verified-btn" type="button" class="action-btn action-solar">Mark Verified</button>
+                    <button id="close-safety-btn" type="button" class="action-btn">Close</button>
+                </div>
+                <div class="invite-qr-layout">
+                    <img id="safety-qr-img" class="qr-img" alt="Safety Number QR">
+                    <div class="safety-details">
+                        <div class="muted">Compare these 60 digits (or scan the QR) in person with your peer:</div>
+                        <pre id="safety-number-output" class="safety-digits"></pre>
+                    </div>
+                </div>
+            </div>
+
+            <div id="lanterns-panel" class="members-panel hidden">
+                <div class="members-title">LANTERNS (ZERO-KNOWLEDGE OFFLINE RELAYS)</div>
+                <div id="lantern-list"></div>
+                <form id="attach-lantern-form" class="inline-form">
+                    <input id="lantern-onion-input" type="text" placeholder="Lantern .onion address (56 base32 + .onion)" required>
+                    <button type="submit" class="action-btn action-solar">Attach Lantern</button>
+                </form>
+            </div>
+
+            <div id="members-panel" class="members-panel hidden"></div>
+
+            <div id="message-feed">
+                <div class="message muted">
+                    <span class="user">SYSTEM</span>
+                    <span class="text">Create a Circle or redeem a MemberVouch invite URI to start a hybrid post-quantum encrypted session.</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <form id="circle-chat-form">
+            <input id="circle-author-input" type="text" placeholder="Your name" autocomplete="off">
+            <input id="circle-msg-input" type="text" placeholder="Select a Circle to send a hybrid PQ encrypted message..." autocomplete="off" disabled>
+            <label class="shareable-toggle" title="Allow dual members to Bridge this message to another Circle">
+                <input id="circle-shareable-input" type="checkbox">
+                <span>Bridgeable</span>
+            </label>
+            <button id="circle-send-btn" type="submit" disabled>Send</button>
+        </form>
+    </footer>
+
+    <!-- Portfolio preview controls (not part of Hearth) -->
+    <div class="demo-bar">
+        <a class="demo-btn" href="/#work" aria-label="Back to portfolio">← Back<span class="demo-wide"> to portfolio</span></a>
+        <button id="demo-install-btn" type="button" class="demo-btn demo-btn-preview" aria-haspopup="dialog">Preview<span class="demo-wide"> mode</span> · Install Hearth</button>
+    </div>
+</body>
+
+</html>

@@ -6,6 +6,10 @@ coverage
 package-lock.json
 next-env.d.ts
 
+# Copied verbatim from the Hearth repo
+public/demos/hearth/index.html
+public/demos/hearth/assets
+
 # Copied verbatim from the Idea Forge repo; reformatting would hide real differences.
 public/demos/ideaforge/index.html
 public/demos/ideaforge/data

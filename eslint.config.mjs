@@ -4,7 +4,15 @@ import prettierConfig from "eslint-config-prettier";
 
 const eslintConfig = [
   {
-    ignores: [".next/**", "out/**", "build/**", "node_modules/**", "next-env.d.ts"],
+    ignores: [
+      ".next/**",
+      "out/**",
+      "build/**",
+      "node_modules/**",
+      "next-env.d.ts",
+      // Copied verbatim from the Hearth repo
+      "public/demos/hearth/assets/**",
+    ],
   },
   ...nextCoreWebVitals,
   ...nextTypescript,
