@@ -38,7 +38,7 @@ The repo has **no automated tests**. "Static checks" below means `npm run typech
 | WebGL background engine | Mounted on every page load by `EngineCanvas` | `src/engine/PortfolioEngine.ts`, `src/engine/FluidSimulation.ts`, `src/engine/ParticleField.ts`, `src/engine/SphereField.ts`, `src/engine/gl.ts`, `src/engine/shaders/` | WebGL2, then WebGL1, then the CSS backdrop | Static checks; inspector pill shows FPS |
 | Adaptive quality and fallback | Automatic; can be overridden in the inspector | `src/engine/capabilities.ts` (`detectRecommendedTier`), `src/engine/types.ts` (`QUALITY_TIER_*`), `applyQualityTier` in `src/engine/PortfolioEngine.ts` | GPU renderer name, CPU cores, device memory, viewport, pointer type, reduced motion | Static checks; select each tier |
 | "Under the Hood" inspector | Floating pill, header HUD button, or the `I` / backtick key | `src/components/engine/UnderTheHoodInspector.tsx`, `src/components/engine/UnderTheHoodDrawer.tsx` (`UNIFORM_CONTROLS`), key handler in `src/components/engine/EngineProvider.tsx` | `telemetry`, `fpsHistory`, `uniforms` from context | Static checks; open it, move sliders, pause |
-| Static deployment | Push to `master` or `main`, or manual `workflow_dispatch` | `.github/workflows/deploy.yml`, `next.config.ts` (`output: "export"`) | GitHub Pages, Node 22, `npm ci` | CI runs typecheck, lint and build before deploying |
+| Static deployment | Push to `master` or `main`, or manual `workflow_dispatch` | `.github/workflows/deploy.yml`, `next.config.mjs` (`output: "export"`) | GitHub Pages, Node 22, `npm ci` | CI runs typecheck, lint and build before deploying |
 
 ## 3. Repository Layout
 
@@ -46,7 +46,7 @@ The repo has **no automated tests**. "Static checks" below means `npm run typech
 .
 ├── .github/workflows/deploy.yml   # Typecheck, lint, build, deploy to Pages
 ├── AGENTS.md                      # Agent rules (read the bundled Next.js docs first)
-├── next.config.ts                 # Static export, trailing slashes, typed routes
+├── next.config.mjs                # Static export, trailing slashes, typed routes
 ├── eslint.config.mjs              # Next + TypeScript + Prettier rules
 ├── postcss.config.mjs             # Tailwind 4 PostCSS plugin
 ├── tsconfig.json                  # Strict TS; "@/*" maps to "src/*"

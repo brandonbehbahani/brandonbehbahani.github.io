@@ -42,6 +42,9 @@ import { cn } from "@/lib/cn";
 
 const SLIDESHOW_INTERVAL_MS = 7500;
 
+const OPEN_DEMO_CLASS =
+  "inline-flex items-center gap-1.5 rounded-lg border border-hairline-strong bg-void/65 px-3.5 py-2 font-mono text-xs font-medium text-ink transition-colors hover:border-cyan-signal/60 hover:text-cyan-signal";
+
 type ExpandedPanelMode = "collapsed" | "details" | "walkthrough";
 type DetailTab = "architecture" | "build-log";
 
@@ -91,6 +94,10 @@ function CaseStudySlide({
 }) {
   const WalkthroughComponent = WALKTHROUGH_REGISTRY[study.slug];
   const publishedDemo = getPublishedDemo(study.slug);
+  // Static demos under public/demos/ take precedence over a published demo page.
+  const standaloneDemoHref = study.links?.live?.startsWith("/demos/")
+    ? study.links.live
+    : undefined;
   const [detailTab, setDetailTab] = useState<DetailTab>("architecture");
 
   const toggleDetails = () => {
@@ -246,14 +253,18 @@ function CaseStudySlide({
             </button>
           )}
 
-          {publishedDemo && (
-            <Link
-              href={`/projects/${publishedDemo.slug}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline-strong bg-void/65 px-3.5 py-2 font-mono text-xs font-medium text-ink transition-colors hover:border-cyan-signal/60 hover:text-cyan-signal"
-            >
+          {standaloneDemoHref ? (
+            <a href={standaloneDemoHref} className={OPEN_DEMO_CLASS}>
               <MonitorPlay aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Open demo</span>
-            </Link>
+            </a>
+          ) : (
+            publishedDemo && (
+              <Link href={`/projects/${publishedDemo.slug}`} className={OPEN_DEMO_CLASS}>
+                <MonitorPlay aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Open demo</span>
+              </Link>
+            )
           )}
         </div>
 
