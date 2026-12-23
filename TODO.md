@@ -24,7 +24,7 @@ Read and follow these every run. If a rule conflicts with a task, the rule wins 
 8. **Mark `[x]` only with date + evidence** — e.g. `- [x] … — 2026-12-23, verify passed (log excerpt), screenshot docs/demo-screens/tidepool-desktop.png, PR #12`. No evidence → leave it unchecked.
 9. **Update the Run log** (section 9) at the end of every run, including failed/blocked runs.
 10. **Work on a branch and open a PR.** Never commit to `main`/`master`, **never merge, never deploy** (pushing to main/master triggers the Pages deploy).
-11. **No new dependencies** (`package.json`), **no changes to `.github/workflows/deploy.yml`**, and no changes to `next.config.ts` without Brandon's explicit approval. Record the request under Open decisions.
+11. **No new dependencies** (`package.json`), **no changes to `.github/workflows/deploy.yml`**, and no changes to `next.config.mjs` without Brandon's explicit approval. Record the request under Open decisions.
 12. **Never commit secrets** (API keys, `.env`, Firebase/Stripe config with secrets). Never copy content from a **private** repo (Idea Forge, paint-the-planet) into this public repo until Brandon approves it (see Open decisions).
 
 ---
@@ -34,7 +34,7 @@ Read and follow these every run. If a rule conflicts with a task, the rule wins 
 | Fact | Source |
 | --- | --- |
 | Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4; deps: `clsx`, `lucide-react`, `tailwind-merge` only | `package.json` |
-| `output: "export"`, `trailingSlash: true`, `images.unoptimized: true`, `typedRoutes: true`, `reactStrictMode: true` → **static export to `./out`**. No server, API routes, middleware, route handlers with runtime logic, or server actions. Dynamic routes need `generateStaticParams`. `typedRoutes` means `<Link href>` values are type-checked. | `next.config.ts` |
+| `output: "export"`, `trailingSlash: true`, `images.unoptimized: true`, `typedRoutes: true`, `reactStrictMode: true` → **static export to `./out`**. No server, API routes, middleware, route handlers with runtime logic, or server actions. Dynamic routes need `generateStaticParams`. `typedRoutes` means `<Link href>` values are type-checked. | `next.config.mjs` |
 | `npm run verify` = `npm run typecheck && npm run lint && npm run build` | `package.json` |
 | Deploy: on push to `master`/`main` (or manual dispatch) → Node 22, `npm ci`, typecheck + lint, `npm run build`, `touch ./out/.nojekyll`, upload `./out` to GitHub Pages | `.github/workflows/deploy.yml` |
 | Only route today: `/` (`src/app/page.tsx`). `src/app/layout.tsx` wraps every route in `EngineProvider` + `EngineCanvas` (WebGL background) + `UnderTheHoodInspector`, sets theme via inline script (`bb-portfolio-theme` in localStorage), metadataBase `https://brandonbehbahani.github.io` | `src/app/` |
@@ -223,7 +223,7 @@ A demo is "done" only when all are true and evidenced in its PR:
 - [ ] Works in light and dark themes; usable at 375px width; keyboard-only operable with visible focus; `prefers-reduced-motion` respected.
 - [ ] Demo code is lazy-loaded; home page `/` does not load it.
 - [ ] Screenshots (desktop light, desktop dark, mobile) attached to the PR.
-- [ ] No new dependencies, no deploy workflow or `next.config.ts` changes (unless approved and noted).
+- [ ] No new dependencies, no deploy workflow or `next.config.mjs` changes (unless approved and noted).
 
 ---
 
