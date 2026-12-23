@@ -93,18 +93,6 @@ const DEMO_REGISTRY = {
       "Simulated: other painters and synchronization; no Firebase project would be contacted.",
     ],
   },
-  "mavindao-miami-hack-week": {
-    slug: "mavindao-miami-hack-week",
-    ...fromCaseStudy("mavindao-miami-hack-week"),
-    category: "simulator",
-    status: "planned",
-    published: false,
-    summary: "Planned walkthrough of creating a creator subDAO and voting in it.",
-    realVsSimulated: [
-      "Real: the product flow built during Miami Hack Week '22.",
-      "Simulated: wallets, contract deployment, and votes; nothing would reach a chain.",
-    ],
-  },
   "breadcrumb-miami": {
     slug: "breadcrumb-miami",
     ...fromCaseStudy("breadcrumb-miami"),

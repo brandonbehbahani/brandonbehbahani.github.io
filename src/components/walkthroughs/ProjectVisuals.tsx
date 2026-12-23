@@ -990,188 +990,7 @@ function PlaceBrushGeoVisual() {
 }
 
 /**
- * 05 · MavinDAO — Browser-Deployed Polygon Creator SubDAO & Fan Governance
- */
-function MavinDaoVisual() {
-  const voters: ReadonlyArray<{ x: number; y: number; label: string }> = [
-    { x: 470, y: 44, label: "Fan #1 · YES" },
-    { x: 470, y: 104, label: "Fan #2 · YES" },
-    { x: 470, y: 164, label: "Fan #3 · YES" },
-  ];
-
-  return (
-    <VisualStageFrame
-      label="Live Protocol Preview · Creator SubDAO Governance"
-      status="In-Browser Web3.js → Polygon Quorum"
-    >
-      <svg
-        viewBox="0 0 640 208"
-        className="h-auto w-full select-none"
-        role="img"
-        aria-label="Animated creator subDAO deployment diagram showing browser MetaMask signing deploying a Polygon governance contract with fan voting"
-      >
-        <g fill="none" strokeWidth="1.8" strokeLinecap="round">
-          <line
-            x1="158"
-            y1="104"
-            x2="232"
-            y2="104"
-            stroke="var(--accent-cyan)"
-            className="svg-dash-flow"
-          />
-          {voters.map((v, i) => (
-            <path
-              key={v.label}
-              d={`M378 104 C414 104, 424 ${v.y}, 470 ${v.y}`}
-              stroke={i === 1 ? "var(--accent-magenta)" : "var(--accent-cyan)"}
-              className="svg-dash-flow-slow"
-            />
-          ))}
-        </g>
-
-        {/* Browser Deployer */}
-        <g transform="translate(22, 64)">
-          <rect
-            width="136"
-            height="80"
-            rx="10"
-            fill="var(--bg-void)"
-            stroke="var(--accent-cyan)"
-            strokeWidth="1.4"
-          />
-          <text
-            x="68"
-            y="24"
-            textAnchor="middle"
-            fill="var(--accent-cyan)"
-            fontSize="8.5"
-            fontWeight="700"
-            fontFamily="var(--font-mono), monospace"
-          >
-            CREATOR UI
-          </text>
-          <text
-            x="68"
-            y="43"
-            textAnchor="middle"
-            fill="var(--text-primary)"
-            fontSize="10"
-            fontWeight="700"
-            fontFamily="var(--font-mono), monospace"
-          >
-            React + Web3.js
-          </text>
-          <text
-            x="68"
-            y="62"
-            textAnchor="middle"
-            fill="var(--text-subtle)"
-            fontSize="8"
-            fontFamily="var(--font-mono), monospace"
-          >
-            1-Click Deploy
-          </text>
-        </g>
-
-        {/* SubDAO Contract Hub */}
-        <g transform="translate(232, 50)">
-          <rect
-            width="146"
-            height="108"
-            rx="11"
-            fill="var(--bg-void)"
-            stroke="var(--accent-magenta)"
-            strokeWidth="1.6"
-          />
-          <text
-            x="73"
-            y="24"
-            textAnchor="middle"
-            fill="var(--accent-magenta)"
-            fontSize="8.5"
-            fontWeight="700"
-            fontFamily="var(--font-mono), monospace"
-          >
-            POLYGON SUBDAO
-          </text>
-          <text
-            x="73"
-            y="44"
-            textAnchor="middle"
-            fill="var(--text-primary)"
-            fontSize="10.5"
-            fontWeight="700"
-            fontFamily="var(--font-mono), monospace"
-          >
-            Token-Gated Vote
-          </text>
-          <rect
-            x="18"
-            y="60"
-            width="110"
-            height="10"
-            rx="5"
-            fill="var(--bg-surface)"
-            stroke="var(--border-hairline)"
-          />
-          <rect
-            x="18"
-            y="60"
-            width="86"
-            height="10"
-            rx="5"
-            fill="var(--accent-emerald)"
-            className="svg-soft-beat"
-          />
-          <text
-            x="73"
-            y="88"
-            textAnchor="middle"
-            fill="var(--accent-emerald)"
-            fontSize="8.5"
-            fontWeight="600"
-            fontFamily="var(--font-mono), monospace"
-          >
-            Quorum Reached · 78%
-          </text>
-        </g>
-
-        {/* Fan Voter Nodes */}
-        {voters.map((v) => (
-          <g key={v.label} transform={`translate(${v.x}, ${v.y - 18})`}>
-            <rect
-              width="146"
-              height="36"
-              rx="8"
-              fill="var(--bg-void)"
-              stroke="var(--border-hairline-strong)"
-            />
-            <circle
-              cx="16"
-              cy="18"
-              r="3.5"
-              fill="var(--accent-emerald)"
-              className="svg-soft-beat"
-            />
-            <text
-              x="28"
-              y="21"
-              fill="var(--text-primary)"
-              fontSize="9"
-              fontWeight="600"
-              fontFamily="var(--font-mono), monospace"
-            >
-              {v.label}
-            </text>
-          </g>
-        ))}
-      </svg>
-    </VisualStageFrame>
-  );
-}
-
-/**
- * 06 · BreadCrumbMiami — 1-Mile GPS Proximity Geofence Radar
+ * 05 · BreadCrumbMiami — 1-Mile GPS Proximity Geofence Radar
  */
 function BreadCrumbMiamiVisual() {
   return (
@@ -1338,7 +1157,7 @@ function BreadCrumbMiamiVisual() {
 }
 
 /**
- * 07 · Idea Forge — Seed Goal → Parallel Lens Drafts → 5-Dimension Judge → Refine → Blueprint
+ * 06 · Idea Forge — Seed Goal → Parallel Lens Drafts → 5-Dimension Judge → Refine → Blueprint
  */
 function IdeaForgeVisual() {
   const drafts: ReadonlyArray<{
@@ -1639,8 +1458,6 @@ export function ProjectVisualPreview({ slug }: { slug: string }) {
       return <HearthTorVisual />;
     case "place-brush-geo-canvas":
       return <PlaceBrushGeoVisual />;
-    case "mavindao-miami-hack-week":
-      return <MavinDaoVisual />;
     case "breadcrumb-miami":
       return <BreadCrumbMiamiVisual />;
     default:
