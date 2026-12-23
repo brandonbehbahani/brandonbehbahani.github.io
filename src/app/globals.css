@@ -154,6 +154,36 @@
   }
 }
 
+/* web-slm chat widget: these properties inherit into its shadow tree and follow data-theme */
+[data-web-slm] {
+  --web-slm-bg: var(--glass-bg-dense);
+  --web-slm-surface: color-mix(in srgb, var(--bg-elevated) 70%, transparent);
+  --web-slm-text: var(--text-primary);
+  --web-slm-muted: var(--text-muted);
+  --web-slm-accent: var(--accent-cyan);
+  --web-slm-accent-text: var(--bg-surface);
+  --web-slm-border: var(--border-hairline-strong);
+  --web-slm-radius: 0.75rem;
+  --web-slm-font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Too narrow for the chat launcher and the inspector pill side by side: stack them */
+@media (max-width: 520px) {
+  body:has([data-web-slm]) .inspector-dock {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 56px);
+  }
+
+  /* Keeps the lifted inspector drawer on screen on short phones */
+  body:has([data-web-slm]) .inspector-dock > section {
+    max-height: calc(100dvh - 130px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+
+  body:has([data-web-slm]) footer {
+    padding-bottom: 2rem;
+  }
+}
+
 .hero-readability-scrim {
   background: radial-gradient(
     ellipse 64% 58% at 24% 54%,
