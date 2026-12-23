@@ -297,6 +297,9 @@ const CASE_STUDY_DATA = [
           "Configured rules deployment alongside Firebase Hosting in firebase.json for repeatable publishing.",
       },
     ],
+    links: {
+      live: "/demos/place-brush/",
+    },
   },
   {
     slug: "ideaforge",

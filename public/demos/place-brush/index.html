@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Place Brush — Paint the Planet (Preview)</title>
+        <link rel="icon" href="data:,">
+
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin=""/>
+
+        <!-- Make sure you put this AFTER Leaflet's CSS -->
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""></script>
+
+        <!-- Demo addition: layout and demo UI styles -->
+        <link rel="stylesheet" href="./demo-overlay.css">
+
+    </head>
+
+    <body>
+
+        <header>
+            <h1>Paint The Planet</h1>
+            <nav>
+                <button onclick="navigateTo('home')">Home</button>
+                <button onclick="navigateTo('contact')">Contact Us</button>
+            </nav>
+        </header>
+
+        <main id="content">
+            <div id="home-page">
+                <h2>Welcome to the Home Page</h2>
+                <p>This is the home page content.</p>
+            </div>
+            <div id="contact-page" class="hidden">
+                <h2>Contact Us</h2>
+                <p>This is the contact page content.</p>
+                <form>
+                    <label for="email">Email:</label>
+                    <input type="email" id="email" required>
+                    <button type="submit">Send</button>
+                </form>
+            </div>
+        </main>
+    
+
+        <div>
+            addd a square
+
+            <button onclick="addSquare">
+                click this!
+            </button>
+        </div>
+        <style>
+            #map { height: 180px; }
+
+            #header { width: 100%; height: 80px;}
+
+        </style>
+
+        <!-- Demo change: the two Firebase compat SDK script tags were removed (never initialized in the source) -->
+
+        <header id="header"><a href="#"><h1>paint the planet</h1></a></header>
+
+        <div id="map"></div>
+
+        <script>
+
+            // Required for side-effects
+
+            
+
+            function getLocation() {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(showPosition);
+                } else {
+                    x.innerHTML = "Geolocation is not supported by this browser.";
+                }
+            }
+            var map = L.map('map').setView([51.505, -0.09], 13);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(map);
+            var marker = L.marker([51.5, -0.09]).addTo(map);
+            var circle = L.circle([51.508, -0.11], {
+                color: 'red',
+                fillColor: '#f03',
+                fillOpacity: 0.5,
+                radius: 500
+            }).addTo(map);
+
+            // Demo change: getLocation() is no longer called on load, so there is no permission prompt.
+
+        </script>
+
+        <!-- ===== Demo additions below: not part of the original source ===== -->
+
+        <aside id="demo-tools" aria-label="Painting demo">
+            <section id="demo-palette" aria-labelledby="demo-palette-title">
+                <h2 id="demo-palette-title">Pick a color</h2>
+                <div id="demo-swatches" role="group" aria-labelledby="demo-palette-title"></div>
+            </section>
+
+            <section id="demo-location" aria-labelledby="demo-location-title">
+                <h2 id="demo-location-title">Your location</h2>
+                <p>You can paint cells inside the dashed circle, up to 300 m away. Drag the blue dot to move.</p>
+                <div class="demo-actions">
+                    <button type="button" id="demo-move" aria-pressed="false">Move me here…</button>
+                    <button type="button" id="demo-center">Center on me</button>
+                    <button type="button" id="demo-real">Use my real location</button>
+                </div>
+            </section>
+
+            <section id="demo-activity" aria-labelledby="demo-activity-title">
+                <h2 id="demo-activity-title">Activity <span class="demo-tag">Simulated</span></h2>
+                <p id="demo-counts"></p>
+                <ol id="demo-feed"></ol>
+            </section>
+
+            <section id="demo-account" aria-labelledby="demo-account-title">
+                <h2 id="demo-account-title">Account</h2>
+                <p>Painting as an anonymous painter.</p>
+                <div class="demo-actions">
+                    <button type="button" data-demo-modal>Sign in</button>
+                    <button type="button" id="demo-reset">Reset demo</button>
+                </div>
+            </section>
+        </aside>
+
+        <div id="demo-status" role="status" aria-live="polite"></div>
+
+        <div id="demo-bar">
+            <a href="/#work">← Back to portfolio</a>
+            <button type="button" data-demo-modal>Preview mode</button>
+        </div>
+
+        <dialog id="demo-modal" aria-labelledby="demo-modal-title">
+            <h2 id="demo-modal-title">Demo mode</h2>
+            <p>This preview runs entirely in your browser. You can paint without signing in.</p>
+            <ul>
+                <li><strong>Sign-in</strong> (Google, email, anonymous) is turned off. No account is created.</li>
+                <li><strong>Realtime sync</strong> is simulated. Maya, Theo and the other painters are fictional, and nobody else sees your cells.</li>
+                <li><strong>App Check</strong> is not running, because there is no server to protect.</li>
+                <li><strong>Checkout</strong> is turned off. No payment can be made here.</li>
+            </ul>
+            <p>Painted cells are saved in this browser only. If you use your real location, map tiles for that area load from OpenStreetMap.</p>
+            <form method="dialog"><button autofocus>Keep painting</button></form>
+        </dialog>
+
+        <script src="./demo-shim.js"></script>
+
+    </body>
+</html>

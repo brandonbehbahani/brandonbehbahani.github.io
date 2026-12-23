@@ -12,6 +12,8 @@ const eslintConfig = [
       "next-env.d.ts",
       // Copied verbatim from the Hearth repo
       "public/demos/hearth/assets/**",
+      // Built files copied verbatim from the web-slm repo
+      "public/web-slm/**",
     ],
   },
   ...nextCoreWebVitals,

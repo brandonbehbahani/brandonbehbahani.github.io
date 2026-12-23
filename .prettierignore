@@ -13,3 +13,6 @@ public/demos/hearth/assets
 # Copied verbatim from the Idea Forge repo; reformatting would hide real differences.
 public/demos/ideaforge/index.html
 public/demos/ideaforge/data
+
+public/demos/place-brush/**
+public/web-slm/**
