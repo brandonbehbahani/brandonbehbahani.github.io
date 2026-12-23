@@ -238,6 +238,7 @@ const CASE_STUDY_DATA = [
       },
     ],
     links: {
+      live: "/demos/hearth/",
       repo: "https://github.com/brandonbehbahani/hearth",
     },
   },

@@ -1,0 +1,222 @@
+/* Preview-only additions. Colors come from Hearth's own variables, so they follow its
+   night/day toggle. Hearth's stylesheet is untouched. */
+
+/* --- Floating preview bar: sits just above the composer --- */
+.demo-bar {
+  position: fixed;
+  right: 1.1rem;
+  bottom: 4rem;
+  z-index: 20;
+  display: flex;
+  gap: 0.4rem;
+  opacity: 0.78;
+  transition: opacity 140ms ease;
+}
+
+.demo-bar:hover,
+.demo-bar:focus-within {
+  opacity: 1;
+}
+
+/* Lets the newest message scroll clear of the bar. */
+#message-feed {
+  padding-bottom: 3.25rem;
+}
+
+/* --- Buttons --- */
+.demo-btn {
+  display: inline-block;
+  flex-shrink: 0;
+  padding: 0.38rem 0.7rem;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: bold;
+  line-height: 1.45;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.demo-btn:hover {
+  border-color: var(--leaf);
+  color: var(--leaf);
+}
+
+.demo-btn:focus-visible,
+.demo-dialog summary:focus-visible {
+  outline: 2px solid var(--glitch-b);
+  outline-offset: 2px;
+}
+
+.demo-btn-preview {
+  border-color: var(--solar);
+  color: var(--solar);
+}
+
+.demo-btn-primary,
+.demo-btn-primary:hover {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--leaf), var(--solar));
+  color: var(--btn-fg);
+}
+
+.demo-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+/* --- Install dialog --- */
+.demo-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  padding: 1rem;
+  overflow-y: auto;
+  background: rgba(3, 8, 5, 0.74);
+  animation: demoFadeIn 140ms ease;
+}
+
+.demo-backdrop[hidden] {
+  display: none;
+}
+
+.demo-dialog {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--leaf);
+  background: var(--surface-solid);
+  box-shadow:
+    -3px 0 0 var(--glitch-a),
+    3px 0 0 var(--glitch-b),
+    0 18px 60px rgba(0, 0, 0, 0.55);
+  color: var(--fg);
+  font-size: 0.8rem;
+}
+
+.demo-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.demo-dialog h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.demo-dialog p {
+  margin: 0.8rem 0;
+}
+
+.demo-dialog .demo-dialog-action {
+  padding: 0.5rem 0.65rem;
+  border-left: 3px solid var(--solar);
+  background: var(--surface-2);
+  color: var(--solar);
+  font-weight: bold;
+}
+
+.demo-steps {
+  margin: 0.8rem 0;
+  padding-left: 1.5rem;
+}
+
+.demo-steps li::marker {
+  color: var(--solar);
+  font-weight: bold;
+}
+
+.demo-code {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+  margin: 0.3rem 0 0.75rem;
+}
+
+.demo-code pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--leaf);
+  font-family: inherit;
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.demo-dialog code {
+  font-family: inherit;
+}
+
+.demo-dialog details {
+  margin-bottom: 1rem;
+}
+
+.demo-dialog summary {
+  color: var(--glitch-b);
+  cursor: pointer;
+}
+
+.demo-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes demoFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Same breakpoint as Hearth, where the whole page scrolls instead of the message feed. */
+@media (max-width: 780px) {
+  #message-feed {
+    padding-bottom: 0.9rem;
+  }
+
+  /* Mobile: Hearth stacks into one scrolling page, so a bottom bar would cover its
+     forms. Pin the preview bar to the top instead and reserve room for it. */
+  body {
+    padding-top: 2.6rem;
+  }
+
+  .demo-bar {
+    top: 0.45rem;
+    right: 0.5rem;
+    bottom: auto;
+  }
+
+  .demo-wide {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-bar {
+    transition: none;
+  }
+
+  .demo-backdrop {
+    animation: none;
+  }
+}
