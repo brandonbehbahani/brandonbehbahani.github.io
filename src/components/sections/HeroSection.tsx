@@ -73,8 +73,9 @@ export function HeroSection() {
         </div>
       </div>
 
-      {/* Bottom Interactive Engine Control Dock */}
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 pb-6 sm:px-10 sm:pb-8">
+      {/* Bottom Interactive Engine Control Dock, raised above the chat launcher where the
+          two would overlap */}
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 pb-6 sm:px-10 sm:pb-20 2xl:pb-8">
         <EngineDock />
       </div>
     </section>

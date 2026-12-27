@@ -1,0 +1,23 @@
+{
+  "name": "portfolio-chat-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker that proxies the portfolio chat to Gemini.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test \"test/*.test.ts\"",
+    "test:unit": "node --test test/gemini.test.ts test/handler.test.ts test/links.test.ts",
+    "test:live": "node --test test/live.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.3",
+    "wrangler": "^4.177.0"
+  }
+}

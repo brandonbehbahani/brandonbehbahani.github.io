@@ -10,9 +10,34 @@ interface WebSLMModule {
       position: "bottom-left";
       preloadOnIdle: boolean;
       theme: "dark" | "light";
-    }): { setTheme(theme: "dark" | "light"): void; destroy(): void };
+      greeting?: string;
+      open?: boolean;
+    }): {
+      client: { ask(question: string, options: { instantOnly: true }): Promise<unknown> };
+      ask(question: string): void;
+      setTheme(theme: "dark" | "light"): void;
+      destroy(): void;
+    };
   };
 }
+
+/** A conversation that started in the Gemini chat and continues on the device. */
+export interface ChatHandoff {
+  greeting: string;
+  /** Earlier questions, so that follow-ups such as "What is it built with?" still work. */
+  context: readonly string[];
+  /** Asked right away, because Gemini could not answer it. */
+  question?: string;
+}
+
+interface WebSLMChatProps {
+  /** Without it, the widget starts closed, once the page is idle. */
+  handoff?: ChatHandoff;
+  onError?: () => void;
+}
+
+/** The widget remembers 8 questions. */
+const MAX_CONTEXT_QUESTIONS = 7;
 
 /** Prebuilt files in public/, resolved by the browser and never by the bundler. */
 const WEB_SLM_URL = "/web-slm/web-slm.js";
@@ -25,7 +50,7 @@ const currentTheme = () =>
  * The local model is only downloaded when the visitor presses "Load".
  * Colors come from the [data-web-slm] rule in globals.css.
  */
-export function WebSLMChat() {
+export function WebSLMChat({ handoff, onError }: WebSLMChatProps) {
   useEffect(() => {
     let cancelled = false;
     let cleanup: (() => void) | undefined;
@@ -48,6 +73,7 @@ export function WebSLMChat() {
           position: "bottom-left",
           preloadOnIdle: false,
           theme: currentTheme(),
+          ...(handoff && { greeting: handoff.greeting, open: true }),
         });
 
         // CSS variables follow data-theme by themselves; this switches the widget's
@@ -60,11 +86,31 @@ export function WebSLMChat() {
           widget.destroy();
           container.remove();
         };
+
+        if (handoff) {
+          // Instant answers are not shown. They only fill the widget's memory.
+          for (const question of handoff.context.slice(-MAX_CONTEXT_QUESTIONS)) {
+            await widget.client.ask(question, { instantOnly: true });
+            if (cancelled) return;
+          }
+          if (handoff.question) widget.ask(handoff.question);
+        }
       } catch (error) {
+        if (cancelled) return;
         // The page works without the chat, for example when offline.
         console.warn("Chat widget could not be loaded", error);
+        onError?.();
       }
     };
+
+    // The visitor is waiting, so this does not wait for the page to be idle.
+    if (handoff) {
+      void load();
+      return () => {
+        cancelled = true;
+        cleanup?.();
+      };
+    }
 
     // Safari has no requestIdleCallback.
     const hasIdle = typeof window.requestIdleCallback === "function";
@@ -78,7 +124,7 @@ export function WebSLMChat() {
       else window.clearTimeout(handle);
       cleanup?.();
     };
-  }, []);
+  }, [handoff, onError]);
 
   return null;
 }
