@@ -46,9 +46,12 @@ Next, build the portfolio with the Worker's address:
 NEXT_PUBLIC_CHAT_API_URL=https://portfolio-chat.<your-subdomain>.workers.dev npm run build
 ```
 
-The address is public and is baked in at build time. Without it, the portfolio uses the
-on-device web-slm chat and never calls the Worker. **The GitHub Pages workflow does not set
-it yet:** the build step in `.github/workflows/deploy.yml` needs
+The address is public and is baked in at build time. It is only an
+override: without it, the portfolio calls the deployed Worker at
+`https://portfolio-chat.brandonbehbahani.workers.dev` (the default in `src/lib/chatApi.ts`).
+If the Worker errors (for example 503 while `GEMINI_API_KEY` is not set, 429, or 5xx) or
+cannot be reached, the chat falls back to the on-device web-slm chat. To point the build at a
+different Worker from the GitHub Pages workflow, the build step in `.github/workflows/deploy.yml` needs
 
 ```yaml
 env:

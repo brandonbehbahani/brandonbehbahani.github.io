@@ -219,8 +219,8 @@ Brandon replaced the MavinDAO demo with Idea Forge on 2026-12-22. Tasks **M1–M
 - [x] **G1 · Worker proxy and knowledge base** in `workers/portfolio-chat/`. — 2026-12-27, `npm test`: 29 of 29 passed, including the live Gemini test (word overlap of two answers about Rust: 0.34; no claim about Google).
 - [x] **G2 · Chat UI with automatic fallback** (`PortfolioChat`). — 2026-12-27, `npm run verify` passed; headless Chrome against `out/` and a local Worker: streaming, follow-up, stop, reset, Escape, 375px, dark theme, and fallback on 429, 502, network error and timeout.
 - [x] **G3 · Overlaps.** — 2026-12-27, at 1440×900 the hero dock now ends at y=821, above the launcher at y=834; at 375px the inspector pill is hidden while the Gemini chat is open.
-- [ ] **G4 · Deploy the Worker** and set the `GEMINI_API_KEY` secret (Brandon; steps in the Worker's README).
-- [ ] **G5 · Set `NEXT_PUBLIC_CHAT_API_URL` in the Pages build.** Needs Brandon's approval to change `.github/workflows/deploy.yml` (rule 11). Until then the live site keeps using web-slm.
+- [ ] **G4 · Deploy the Worker** and set the `GEMINI_API_KEY` secret (Brandon; steps in the Worker's README). — 2026-12-27: Worker `portfolio-chat` deployed to `https://portfolio-chat.brandonbehbahani.workers.dev`; `/api/health` returns `configured: false`, so the `GEMINI_API_KEY` secret is still missing.
+- [x] **G5 · Point the portfolio at the Worker.** — 2026-12-27: the deployed Worker URL is the default in `src/lib/chatApi.ts`, so no workflow change is needed. `NEXT_PUBLIC_CHAT_API_URL` still overrides it.
 - [ ] **G6 · Gemini quota.** The key is on the free tier: 15 requests per minute for all visitors together (seen on 2026-12-27). Decide on billing and a budget.
 
 ---

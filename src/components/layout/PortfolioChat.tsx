@@ -44,8 +44,9 @@ const ICON_BUTTON =
   "inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-muted transition-colors hover:bg-elevated hover:text-ink";
 
 /**
- * The portfolio chat. It uses Gemini if the site was built with a Worker address, and the
- * on-device web-slm widget otherwise.
+ * The portfolio chat. It uses Gemini through the deployed Worker by default (or the Worker
+ * named by NEXT_PUBLIC_CHAT_API_URL), and falls back to the on-device web-slm widget if that
+ * Worker fails before the first text.
  */
 export function PortfolioChat() {
   return CHAT_ENDPOINT ? <GeminiChat endpoint={CHAT_ENDPOINT} /> : <WebSLMChat />;

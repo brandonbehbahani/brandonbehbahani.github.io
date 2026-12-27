@@ -18,13 +18,16 @@ const MAX_HISTORY_TURNS = 5;
 const FIRST_TEXT_TIMEOUT_MS = 12_000;
 const NEXT_TEXT_TIMEOUT_MS = 20_000;
 
-const baseUrl = process.env.NEXT_PUBLIC_CHAT_API_URL?.trim().replace(
+/** The deployed Worker. Used unless the build sets NEXT_PUBLIC_CHAT_API_URL. */
+export const DEFAULT_CHAT_API_URL = "https://portfolio-chat.brandonbehbahani.workers.dev";
+
+const baseUrl = (process.env.NEXT_PUBLIC_CHAT_API_URL?.trim() || DEFAULT_CHAT_API_URL).replace(
   /(\/api\/chat)?\/*$/,
   "",
 );
 
-/** Undefined if the site was built without a Worker address. */
-export const CHAT_ENDPOINT = baseUrl ? `${baseUrl}/api/chat` : undefined;
+/** The Worker endpoint. Always set, because the deployed Worker is the default. */
+export const CHAT_ENDPOINT = `${baseUrl}/api/chat`;
 
 function buildMessages(history: readonly ChatTurn[], question: string): ChatMessage[] {
   const messages = history
