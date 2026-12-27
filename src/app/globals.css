@@ -169,18 +169,23 @@
 
 /* Too narrow for the chat launcher and the inspector pill side by side: stack them */
 @media (max-width: 520px) {
-  body:has([data-web-slm]) .inspector-dock {
+  body:has([data-web-slm], [data-portfolio-chat]) .inspector-dock {
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 56px);
   }
 
   /* Keeps the lifted inspector drawer on screen on short phones */
-  body:has([data-web-slm]) .inspector-dock > section {
+  body:has([data-web-slm], [data-portfolio-chat]) .inspector-dock > section {
     max-height: calc(100dvh - 130px - env(safe-area-inset-bottom));
     overflow-y: auto;
   }
 
-  body:has([data-web-slm]) footer {
+  body:has([data-web-slm], [data-portfolio-chat]) footer {
     padding-bottom: 2rem;
+  }
+
+  /* The open chat would cover the pill, which could still be reached with the keyboard */
+  body:has([data-portfolio-chat="open"]) .inspector-dock {
+    display: none;
   }
 }
 

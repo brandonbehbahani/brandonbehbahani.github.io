@@ -9,6 +9,8 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "node_modules/**",
+      "workers/*/node_modules/**",
+      "workers/*/.wrangler/**",
       "next-env.d.ts",
       // Copied verbatim from the Hearth repo
       "public/demos/hearth/assets/**",

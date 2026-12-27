@@ -16,3 +16,6 @@ public/demos/ideaforge/data
 
 public/demos/place-brush/**
 public/web-slm/**
+
+# Local state of wrangler dev
+workers/*/.wrangler
